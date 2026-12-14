@@ -1,0 +1,84 @@
+# GMM–EM · Phân khúc khách hàng thẻ tín dụng (BankChurners)
+
+Code cho đồ án môn Toán cho Khoa học máy tính (CS115). Phụ trách code: Tân.
+
+**Nguyên tắc:** code là nguồn số liệu duy nhất cho slide. Mọi con số trên slide lấy từ `outputs/numbers.json`, mọi hình lấy từ `outputs/figures/`. Không gõ tay số vào slide.
+
+> **Trạng thái:** mới dựng khung. Các hàm còn `raise NotImplementedError`; cấu hình đánh dấu "CHỜ CHỐT" trong `config.py` cần nhóm thống nhất trước khi chạy số liệu chính thức.
+
+## Cài đặt
+
+```bash
+pip install -r requirements.txt
+```
+
+## Chạy
+
+```bash
+python run_all.py           # chạy B1 → B5 + phụ lục, xuất outputs/
+python run_all.py --fast    # thử nhanh (n_init nhỏ), KHÔNG dùng số này cho slide
+pytest                      # kiểm chứng cài đặt EM
+python tools/check_slide_numbers.py slides.pptx   # so số trên slide với numbers.json
+```
+
+## Cấu trúc
+
+`src/` tổ chức theo kiểu component của frontend: **mỗi bước một thư mục**, `__init__.py` chỉ export `run` (như `index.js`), `pipeline.py` ghép các phần trong bước, `figures.py` vẽ hình riêng của bước đó. Phần dùng chung nằm trong `shared/` (như `components/common` + theme).
+
+```
+code_gmm/
+├── config.py                    # mọi tham số (một chỗ duy nhất)
+├── run_all.py                   # chạy lần lượt các bước, truyền ctx
+├── data/BankChurners.csv
+├── src/
+│   ├── shared/                  # dùng chung
+│   │   ├── numbers.py           # kho số cho slide (khóa → giá trị → chuỗi hiển thị kiểu Việt)
+│   │   ├── style.py             # màu + marker 4 cụm, font, lưu hình theo số slide
+│   │   ├── em_scratch.py        # EM tự cài (NumPy) cho tests và minh họa
+│   │   └── context.py           # danh sách khóa trong ctx của từng bước
+│   ├── step1_preprocessing/     # B1 · load, split, scale (+ đối chứng Z-score), eda, figures
+│   ├── step2_model_selection/   # B2 · grid (Σ × k), criteria (BIC, ΔBIC, ICL, CV, P10…), pick_k, figures
+│   ├── step3_training/          # B3 · fit, diagnostics, ninit_check, em_trace (bảng Excel), figures
+│   ├── step4_evaluation/        # B4 · holdout, stability, kmeans_baseline, figures
+│   ├── step5_posthoc/           # B5 · profile, stats_tests (Wilson, Fisher), naming, figures
+│   └── appendix/                # phụ lục · yeo_johnson, five_vars, wide_k, figures
+├── tests/                       # kiểm chứng: tính tay, LL đơn điệu, khớp sklearn, dữ liệu tổng hợp, tái lập
+├── tools/check_slide_numbers.py
+└── outputs/                     # sinh ra khi chạy: numbers.json, tables/*.csv, figures/*.png
+```
+
+Mỗi thư mục bước có dạng:
+
+```
+stepN_xxx/
+├── __init__.py      # from .pipeline import run   (chỉ export run)
+├── pipeline.py      # run(ctx, store): gọi các phần bên dưới, ghi số, trả ctx
+├── <phần>.py        # logic từng phần (ví dụ grid.py, criteria.py)
+└── figures.py       # hình của bước này → outputs/figures/sNN_*.png
+```
+
+## Pipeline
+
+| Bước | Module | Dùng dữ liệu | Slide |
+|---|---|---|---|
+| B1 · Tiền xử lý | `step1_preprocessing/` | Train (Test chỉ được transform) | 3, 20–22 |
+| B2 · Chọn mô hình | `step2_model_selection/` | Train (CV theo fold) | 17, 18, 24, B4 |
+| B3 · Refit & chẩn đoán EM | `step3_training/` | Train | 12–15, 25, B6, B8 |
+| B4 · Kiểm chứng nội | `step4_evaluation/` | **Mở Test đúng một lần** | 27, 28 |
+| B5 · Hậu kiểm | `step5_posthoc/` | Test + nhãn churn, hạn mức | 26, 29, B7 |
+| Phụ lục | `appendix/` | Train | B5, B9 |
+
+Bảng ánh xạ đầy đủ slide ↔ module ↔ output: `PLAN_CODE_VA_SLIDE.md` (mục 3), trong thư mục `Tân/04_Plan_Code`.
+
+## Quy tắc
+
+1. Test chỉ mở một lần, ở B4. Nhãn churn chỉ dùng ở B5.
+2. Scaler fit trên Train; trong CV thì fit lại theo từng fold.
+3. Thứ tự cụm cố định: sắp theo trung bình `Total_Trans_Amt` tăng dần. Mỗi cụm một màu và một kiểu marker cố định trên mọi hình.
+4. Số trong `numbers.json` có chuỗi hiển thị kiểu Việt (`19.956,9`); slide copy đúng chuỗi đó.
+5. Sau khi chốt bản v1.0, mọi thay đổi code ghi vào `CHANGELOG.md` kèm danh sách số bị ảnh hưởng.
+
+## Tài liệu liên quan
+- `LY_DO_CHON_K4.md`: lý do chọn K = 4.
+- `PLAN_CODE_VA_SLIDE.md`: plan, cấu hình chung đề xuất, ánh xạ slide.
+- Research kiểm chứng: `RESEARCH_TAN_BO_SUNG.md`, `VERIFY_FLOW.md`.

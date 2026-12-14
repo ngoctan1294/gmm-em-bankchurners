@@ -1,0 +1,8 @@
+# Phiên bản đã kiểm tra trên máy phát triển (Python 3.14)
+numpy>=2.3
+pandas>=2.3
+scipy>=1.15
+scikit-learn>=1.6,<2
+matplotlib>=3.9
+python-pptx>=1.0      # chỉ cho tools/check_slide_numbers.py
+pytest>=8.0           # chạy tests
