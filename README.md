@@ -19,6 +19,8 @@ python run_all.py           # chạy B1 → B5 + phụ lục, xuất outputs/
 python run_all.py --fast    # thử nhanh (n_init nhỏ), KHÔNG dùng số này cho slide
 pytest                      # kiểm chứng cài đặt EM
 python tools/check_slide_numbers.py slides.pptx   # so số trên slide với numbers.json
+python tools/build_notebook.py              # sinh notebooks/GMM_EM_BankChurners.ipynb từ src/
+python tools/build_notebook.py --execute    # sinh và chạy luôn (lưu kết quả vào notebook)
 ```
 
 ## Cấu trúc
@@ -43,7 +45,10 @@ code_gmm/
 │   ├── step5_posthoc/           # B5 · profile, stats_tests (Wilson, Fisher), naming, figures
 │   └── appendix/                # phụ lục · yeo_johnson, five_vars, wide_k, figures
 ├── tests/                       # kiểm chứng: tính tay, LL đơn điệu, khớp sklearn, dữ liệu tổng hợp, tái lập
-├── tools/check_slide_numbers.py
+├── tools/
+│   ├── check_slide_numbers.py
+│   └── build_notebook.py        # src/ → notebook (mỗi file một ô %%writefile, mỗi bước một ô chạy)
+├── notebooks/                   # notebook sinh tự động — không sửa tay
 └── outputs/                     # sinh ra khi chạy: numbers.json, tables/*.csv, figures/*.png
 ```
 
@@ -82,3 +87,7 @@ Bảng ánh xạ đầy đủ slide ↔ module ↔ output: `PLAN_CODE_VA_SLIDE.m
 - `LY_DO_CHON_K4.md`: lý do chọn K = 4.
 - `PLAN_CODE_VA_SLIDE.md`: plan, cấu hình chung đề xuất, ánh xạ slide.
 - Research kiểm chứng: `RESEARCH_TAN_BO_SUNG.md`, `VERIFY_FLOW.md`.
+
+## Notebook
+
+`notebooks/GMM_EM_BankChurners.ipynb` sinh tự động từ `src/` bằng `tools/build_notebook.py`. Mỗi file trong `src/` thành một ô `%%writefile` (code giống hệt), sau mỗi bước có một ô chạy bước đó để hiện kết quả. Notebook tự chứa nên chạy được trên Colab chỉ cần thêm `data/BankChurners.csv`. **Nguồn chính vẫn là `src/`**: sửa code ở `src/` rồi chạy lại script, không sửa tay notebook.

@@ -6,3 +6,6 @@ scikit-learn>=1.6,<2
 matplotlib>=3.9
 python-pptx>=1.0      # chỉ cho tools/check_slide_numbers.py
 pytest>=8.0           # chạy tests
+nbformat>=5.9         # tools/build_notebook.py
+nbclient>=0.10        # build_notebook.py --execute
+ipykernel>=6.0        # build_notebook.py --execute
