@@ -6,3 +6,5 @@ outputs/numbers.json
 outputs/tables/*.csv
 outputs/figures/*.png
 !outputs/**/.gitkeep
+.vscode/
+outputs/steps/

@@ -17,6 +17,8 @@ pip install -r requirements.txt
 ```bash
 python run_all.py           # chạy B1 → B5 + phụ lục, xuất outputs/
 python run_all.py --fast    # thử nhanh (n_init nhỏ), KHÔNG dùng số này cho slide
+python run_all.py --step 1  # chạy riêng một bước để kiểm output (bước sau nạp ctx đã lưu ở outputs/steps/)
+python run_all.py --until 3 # chạy B1 → B3
 pytest                      # kiểm chứng cài đặt EM
 python tools/check_slide_numbers.py slides.pptx   # so số trên slide với numbers.json
 python tools/build_notebook.py              # sinh notebooks/GMM_EM_BankChurners.ipynb từ src/

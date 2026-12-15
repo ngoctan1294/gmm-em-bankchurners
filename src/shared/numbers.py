@@ -34,6 +34,16 @@ class NumberStore:
     def get(self, key):
         return self._items[key]["value"]
 
+    def items(self):
+        return self._items.items()
+
+    @classmethod
+    def load(cls, path):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        store = cls(official=payload["official"])
+        store._items = payload["numbers"]
+        return store
+
     def save(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"official": self.official, "numbers": self._items}
