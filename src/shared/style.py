@@ -27,7 +27,11 @@ FEATURE_LABELS = {"Total_Trans_Ct": "Số lượt giao dịch", "Total_Trans_Amt
 
 
 def setup():
-    """Font, kích thước, nền, lưới mờ; gọi một lần trước khi vẽ."""
+    """Đặt rcParams chung (font, cỡ chữ, nền, lưới mờ); gọi một lần trước khi vẽ.
+
+    Returns:
+        None.
+    """
     plt.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["Segoe UI", "DejaVu Sans", "Arial"],
@@ -53,7 +57,16 @@ def setup():
 
 
 def save_fig(fig, slide, name):
-    """Lưu vào config.FIG_DIR với tên sNN_name.png (NN là số slide, ví dụ 21 → s21, "B4" → sB4)."""
+    """Lưu hình vào config.FIG_DIR với tên sNN_name.png rồi đóng hình.
+
+    Args:
+        fig (Figure): hình matplotlib.
+        slide (int | str): số slide (21 → "s21") hoặc mã backup ("B4" → "sB4").
+        name (str): tên ngắn của hình.
+
+    Returns:
+        Path: đường dẫn file đã lưu.
+    """
     config.FIG_DIR.mkdir(parents=True, exist_ok=True)
     tag = f"{slide:02d}" if isinstance(slide, int) else str(slide)
     path = config.FIG_DIR / f"s{tag}_{name}.png"
@@ -63,7 +76,20 @@ def save_fig(fig, slide, name):
 
 
 def draw_ellipse(ax, mean, cov, color, n_std=2.0, lw=1.8, alpha_fill=0.10):
-    """Vẽ elip n_std độ lệch chuẩn của một Gaussian 2D (trục theo vector riêng của cov)."""
+    """Vẽ elip n_std độ lệch chuẩn của một Gaussian 2D (trục theo vector riêng của cov).
+
+    Args:
+        ax (Axes): trục để vẽ.
+        mean (array 2): tâm.
+        cov (array 2×2): ma trận hiệp phương sai (cùng đơn vị với trục).
+        color (str): màu viền và nền.
+        n_std (float): bán kính theo số độ lệch chuẩn.
+        lw (float): độ dày viền.
+        alpha_fill (float): độ trong của nền (0 = không tô).
+
+    Returns:
+        None.
+    """
     vals, vecs = np.linalg.eigh(cov)
     angle = np.degrees(np.arctan2(vecs[1, -1], vecs[0, -1]))
     width, height = 2 * n_std * np.sqrt(vals[::-1])

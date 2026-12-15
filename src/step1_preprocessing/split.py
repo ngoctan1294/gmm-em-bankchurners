@@ -8,11 +8,18 @@ import config
 
 
 def split(X, y):
-    """Chia theo config (TEST_SIZE, SEED, STRATIFY). Trả về (idx_train, idx_test).
+    """Chia Train/Test theo config (TEST_SIZE, SEED, STRATIFY).
 
     Không stratify: hoán vị ngẫu nhiên với RandomState(SEED), n_test = ceil(TEST_SIZE·N),
     giống code gốc của nhóm để tái lập số đã kiểm chứng (8.101 / 2.026).
     Stratify: train_test_split(..., stratify=y); nhãn churn chỉ dùng để cân tỷ lệ, không vào mô hình.
+
+    Args:
+        X (ndarray N×d): dữ liệu.
+        y (ndarray N): nhãn churn (chỉ dùng khi STRATIFY=True).
+
+    Returns:
+        tuple: (idx_train, idx_test) — mảng chỉ số dòng.
     """
     n = len(X)
     if config.STRATIFY:

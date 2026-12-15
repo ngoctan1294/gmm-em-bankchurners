@@ -11,7 +11,16 @@ from . import eda, figures, load, scale, split
 
 
 def run(ctx, store):
-    """Chạy B1: load → split → standardize → eda → zscore_contrast → figures. Trả về ctx đã thêm kết quả."""
+    """Chạy B1: load → split → standardize → eda → zscore_contrast → figures.
+
+    Args:
+        ctx (dict): cần n_init.
+        store (NumberStore): ghi data.*, split.*, scale.*, eda.*, zscore.*.
+
+    Returns:
+        dict: ctx thêm df, X, X_train, X_test, idx_train, idx_test, scaler, Z_train, Z_test,
+        churn, credit_limit, eda.
+    """
     data = load.load()
     X, churn = data["X"], data["churn"]
     store.put("data.n_total", len(X), slides=[3, 20])

@@ -43,7 +43,7 @@ code_gmm/
 │   │   └── context.py           # danh sách khóa trong ctx của từng bước
 │   ├── step1_preprocessing/     # B1 · load, split, scale (+ đối chứng Z-score), eda, figures
 │   ├── step2_model_selection/   # B2 · grid (Σ × k), criteria (BIC, ΔBIC, ICL, CV, P10…), pick_k, figures
-│   ├── step3_training/          # B3 · fit, diagnostics, ninit_check, em_trace (bảng Excel), figures
+│   ├── step3_training/          # B3 · fit, diagnostics, ninit_check, figures
 │   ├── step4_evaluation/        # B4 · holdout, stability, kmeans_baseline, figures
 │   ├── step5_posthoc/           # B5 · profile, stats_tests (Wilson, Fisher), naming, figures
 │   └── appendix/                # phụ lục · yeo_johnson, five_vars, wide_k, figures
@@ -96,6 +96,21 @@ Bảng ánh xạ đầy đủ slide ↔ module ↔ output: `PLAN_CODE_VA_SLIDE.m
 ## Notebook
 
 `notebooks/GMM_EM_BankChurners.ipynb` sinh tự động từ `src/` bằng `tools/build_notebook.py`. Mỗi file trong `src/` thành một ô `%%writefile` (code giống hệt), sau mỗi bước có một ô chạy bước đó để hiện kết quả. Notebook tự chứa nên chạy được trên Colab chỉ cần thêm `data/BankChurners.csv`. **Nguồn chính vẫn là `src/`**: sửa code ở `src/` rồi chạy lại script, không sửa tay notebook.
+
+### Mở trên Colab
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ngoctan1294/gmm-em-bankchurners/blob/main/notebooks/GMM_EM_BankChurners.ipynb)
+
+Colab đọc notebook trực tiếp từ GitHub (bản mới nhất của nhánh `main`; xem nhánh khác thì thay `main` trong link). Repo private nên lần đầu Colab hỏi quyền GitHub, bấm *Authorize*.
+
+Dữ liệu: ô **Cài đặt** tự tải `data/BankChurners.csv` từ repo bằng token trong Colab Secrets.
+1. Tạo token: GitHub → Settings → Developer settings → *Fine-grained tokens* → chỉ chọn repo `gmm-em-bankchurners`, quyền **Contents: Read-only**.
+2. Trên Colab: 🔑 (Secrets) → *Add new secret* → tên `GITHUB_TOKEN`, dán token → bật *Notebook access*.
+3. *Runtime → Run all*.
+
+Không có token thì ô Cài đặt hỏi upload file tay. Không bao giờ dán token vào ô code.
+
+Cập nhật bản trên Colab: sửa `src/` → `python tools/build_notebook.py` → commit, push (PR vào `main`) → mở lại link.
 
 ## Hướng dẫn code
 

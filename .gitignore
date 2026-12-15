@@ -8,3 +8,4 @@ outputs/figures/*.png
 !outputs/**/.gitkeep
 .vscode/
 outputs/steps/
+outputs/report_step*.html

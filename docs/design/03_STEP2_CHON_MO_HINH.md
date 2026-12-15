@@ -2,7 +2,7 @@
 
 **Mục tiêu:** chọn kiểu hiệp phương sai Σ (2A, lưới Σ × k) rồi chọn số cụm k (2B, bảng tiêu chí).
 **Dữ liệu dùng:** chỉ Train (`Z_train`; riêng CV dùng `X_train` đơn vị gốc vì phải fit scaler theo fold).
-**Slide:** 17, 18, 24, backup B4.
+**Slide:** 17, 24, backup B4.
 
 Thứ tự trong `pipeline.run`: `grid` → `criteria` → `pick_k` → `figures`.
 
@@ -72,11 +72,10 @@ Thứ tự trong `pipeline.run`: `grid` → `criteria` → `pick_k` → `figures
 - **Kỳ vọng k=4:** uncertainty 0,0182; P10 0,9717; dưới 0,8: 3,33%; nhóm nhỏ nhất 540.
 
 ### `criteria_table(X_train, Z_train, n_init) -> DataFrame (8 dòng)`
-- **Thuật toán:** với mỗi k = 1…8 (full): fit `make_gmm(k)` trên `Z_train`; tính BIC, AIC, ICL, `assignment_certainty`, Silhouette (k ≥ 2), `cv_loglik`. Sau đó thêm cột:
+- **Thuật toán:** với mỗi k = 1…8 (full): fit `make_gmm(k)` trên `Z_train`; tính BIC, AIC, ICL, `assignment_certainty`, `cv_loglik`. Sau đó thêm cột:
   - `dbic_prev = BIC(k−1) − BIC(k)` (dương = cải thiện) và `dbic_prev_pct`;
   - `dbic_min = BIC(k) − min BIC`.
-- **Silhouette:** `sklearn.metrics.silhouette_score(Z_train, P.argmax(1))`. Với 8.101 điểm tính được trực tiếp (~0,5 GB bộ nhớ cho ma trận khoảng cách); nếu thiếu bộ nhớ dùng `sample_size=5000, random_state=SEED`.
-- **Kỳ vọng (k=4):** BIC 19.956,9; ΔBIC so với k=3: 3.828,6 (16,1%); ICL 20.301,0; CV −1,2216; Silhouette 0,557.
+- **Kỳ vọng (k=4):** BIC 19.956,9; ΔBIC so với k=3: 3.828,6 (16,1%); ICL 20.301,0; CV −1,2216.
 - **Thời gian:** ~0,8 phút.
 
 ---
@@ -88,9 +87,7 @@ Thứ tự trong `pipeline.run`: `grid` → `criteria` → `pick_k` → `figures
 |---|---|---|
 | BIC, AIC, ICL | argmin | 8, 8, **4** |
 | CV | argmax `cv_mean` | 8 |
-| 1-SE | k nhỏ nhất có `cv_mean ≥ cv_best − std_best/√5` (ESL tr. 244) | 6 (ngưỡng −1,1844) |
 | Uncertainty | argmin, chỉ xét k ≥ 2 | 4 |
-| Silhouette | argmax, chỉ xét k ≥ 2 | 3 |
 | Điểm gãy cuối | k lớn nhất có `dbic_prev_pct ≥ 5%` (heuristic, ESL tr. 519) | 4 |
 
 - **Không** trả về "k tốt nhất": k = 4 là quyết định có lý do, ghi ở `config.K_CHOSEN` và giải thích trong `LY_DO_CHON_K4.md`. Hàm này chỉ báo mỗi tiêu chí chọn gì.
@@ -105,9 +102,10 @@ Thứ tự trong `pipeline.run`: `grid` → `criteria` → `pick_k` → `figures
 | `plot_bic_grid(grid)` | 4 đường BIC theo k (mỗi kiểu Σ một đường, `full` đậm) | 24 |
 | `plot_dbic(criteria)` | Cột ΔBIC (so với k trước), tô bước 3→4 | 24 |
 | `plot_bic_vs_icl(criteria)` | Hai biểu đồ cạnh nhau (không dùng 2 trục y): BIC theo k và ICL theo k, đánh dấu cực tiểu (8 và 4) | 17, 24 |
-| `plot_cov_types()` | 4 ô minh họa dạng elip của 4 kiểu Σ trên dữ liệu thật k=4 | 18 |
 
-Thư viện: `matplotlib`; `shared.style.draw_ellipse`.
+Thư viện: `matplotlib`.
+
+**Đã bỏ (15/12, nhóm review):** Silhouette và quy tắc 1-SE khỏi bảng chọn k (chọn 3 và 6, không dùng để quyết định; Silhouette ưu cụm tròn, không hợp GMM elip); hình `plot_cov_types` (slide 18 dùng hình sơ đồ).
 
 ---
 

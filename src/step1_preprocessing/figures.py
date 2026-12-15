@@ -10,7 +10,16 @@ LABEL_CT, LABEL_AMT = style.FEATURE_LABELS[CT], style.FEATURE_LABELS[AMT]
 
 
 def plot_eda(X_train, corr, skews):
-    """Histogram hai biến + scatter Ct × Amt trên Train (slide 21)."""
+    """Histogram hai biến + scatter Ct × Amt trên Train (slide 21).
+
+    Args:
+        X_train (ndarray n×2): Train, đơn vị gốc.
+        corr (dict): kết quả eda.correlation.
+        skews (dict): kết quả eda.skewness.
+
+    Returns:
+        Path: file s21_eda.png.
+    """
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
     for ax, j, label, name in ((axes[0], 0, LABEL_CT, CT), (axes[1], 1, LABEL_AMT, AMT)):
         ax.hist(X_train[:, j], bins=50, color=style.SERIES, edgecolor="white", linewidth=0.4)
@@ -27,7 +36,14 @@ def plot_eda(X_train, corr, skews):
 
 
 def plot_kde(peaks):
-    """KDE của tổng giá trị giao dịch, đánh dấu các đỉnh (slide 21)."""
+    """Đường KDE của tổng giá trị giao dịch, đánh dấu và ghi giá trị các đỉnh (slide 21).
+
+    Args:
+        peaks (dict): kết quả eda.kde_peaks.
+
+    Returns:
+        Path: file s21_kde_amt.png.
+    """
     p = peaks[AMT]
     fig, ax = plt.subplots(figsize=(9, 3.6))
     ax.plot(p["grid"], p["density"], color=style.SERIES, lw=2)
@@ -48,7 +64,15 @@ def plot_kde(peaks):
 
 
 def plot_zscore(X_train, Z_train):
-    """Trước và sau chuẩn hóa Z-score; hai trục cùng tỉ lệ để thấy chênh lệch thang đo (slide 22)."""
+    """Trước và sau chuẩn hóa Z-score; ô "trước" hai trục cùng khoảng để thấy chênh lệch thang đo (slide 22).
+
+    Args:
+        X_train (ndarray n×2): Train, đơn vị gốc.
+        Z_train (ndarray n×2): Train đã chuẩn hóa.
+
+    Returns:
+        Path: file s22_zscore.png.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
     axes[0].scatter(X_train[:, 0], X_train[:, 1], s=4, alpha=0.2, color=style.SERIES, linewidths=0)
     lim = X_train.max() * 1.05                    # hai trục cùng khoảng [0, lim]: Ct bị ép sát trục tung

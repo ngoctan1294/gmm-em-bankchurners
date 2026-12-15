@@ -142,7 +142,7 @@ Cấu hình: chia 80/20 không stratify, `seed=42`, `n_init=50`, `reg_covar=1e-5
 | Skew Amt (Train) | 2,05 |
 | BIC full k=4 / k=8 | 19.956,9 / 19.266,0 |
 | ICL full k=4 | 20.301,0 |
-| Mỗi tiêu chí chọn k | BIC 8 · AIC 8 · CV 8 · 1-SE 6 · ICL 4 · Uncertainty 4 · Silhouette 3 |
+| Mỗi tiêu chí chọn k | BIC 8 · AIC 8 · CV 8 · ICL 4 · Uncertainty 4 · Điểm gãy ΔBIC 4 |
 | Train LL / Test LL (k=4) | −1,2190 / −1,2383 |
 | Silhouette Test GMM / K-Means | 0,545 / 0,494 |
 | Churn Test 4 cụm | 244/778 · 25/942 · 58/164 · 0/142 |

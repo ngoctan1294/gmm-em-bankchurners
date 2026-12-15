@@ -35,7 +35,16 @@ PIPELINE = [
 
 
 def run_step(n, ctx, fast):
-    """Chạy bước n (1-based), lưu số và ctx của riêng bước đó vào outputs/steps/, in số ra màn hình."""
+    """Chạy một bước, lưu số và ctx của riêng bước đó vào outputs/steps/, in số ra màn hình.
+
+    Args:
+        n (int): số thứ tự bước, 1-based (1–5, 6 = phụ lục).
+        ctx (dict): kết quả các bước trước (xem src/shared/context.py).
+        fast (bool): True nếu chạy với --fast (số không chính thức).
+
+    Returns:
+        dict: ctx đã thêm kết quả của bước n.
+    """
     store = NumberStore(official=not fast)
     ctx = PIPELINE[n - 1].run(ctx, store)
     config.STEP_DIR.mkdir(parents=True, exist_ok=True)
@@ -49,7 +58,14 @@ def run_step(n, ctx, fast):
 
 
 def load_ctx(n):
-    """ctx đã lưu sau bước n."""
+    """Nạp ctx đã lưu sau bước n (outputs/steps/stepN_ctx.pkl).
+
+    Args:
+        n (int): số thứ tự bước đã chạy trước đó.
+
+    Returns:
+        dict: ctx sau bước n. Thoát chương trình kèm hướng dẫn nếu chưa có file.
+    """
     path = config.STEP_DIR / f"step{n}_ctx.pkl"
     if not path.exists():
         raise SystemExit(f"Chưa có {path.name}: chạy `python run_all.py --step {n}` trước.")
@@ -58,7 +74,13 @@ def load_ctx(n):
 
 
 def merge_numbers():
-    """Gộp mọi stepN_numbers.json thành numbers.json; official chỉ True khi mọi bước đều chạy chính thức."""
+    """Gộp mọi outputs/steps/stepN_numbers.json thành outputs/numbers.json.
+
+    official chỉ True khi mọi bước đều chạy chính thức (không --fast).
+
+    Returns:
+        None. Ghi file config.NUMBERS_JSON.
+    """
     merged = NumberStore()
     for n in range(1, len(PIPELINE) + 1):
         path = config.STEP_DIR / f"step{n}_numbers.json"
@@ -71,6 +93,11 @@ def merge_numbers():
 
 
 def main():
+    """Đọc tham số dòng lệnh (--fast, --until N, --step N) rồi chạy các bước tương ứng.
+
+    Returns:
+        None.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--fast", action="store_true", help="dùng n_init nhỏ để thử nhanh")
     group = parser.add_mutually_exclusive_group()
