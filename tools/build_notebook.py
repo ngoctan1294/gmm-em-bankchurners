@@ -1,7 +1,8 @@
 """Sinh Jupyter notebook của đồ án từ code trong src/.
 
 Cấu trúc notebook:
-    1. Ô cài đặt (tạo thư mục, tải dữ liệu nếu thiếu).
+    1. Ô cài đặt: tạo thư mục; nếu thiếu dữ liệu thì tải data/BankChurners.csv từ repo GitHub private
+       bằng token trong Colab Secrets `GITHUB_TOKEN` (không có token thì hỏi upload tay).
     2. Với mỗi bước trong run_all.PIPELINE (B1 → B5, phụ lục):
          - ô markdown: tên bước + docstring của bước;
          - mỗi file của bước một ô `%%writefile` (hiện đầy đủ code, ghi lại đúng file vào src/);
@@ -28,7 +29,57 @@ from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 TITLE = "GMM–EM · Phân khúc khách hàng thẻ tín dụng (BankChurners)"
-DATA_URL = ""   # điền link tải BankChurners.csv nếu muốn notebook tự tải khi chạy trên Colab
+GITHUB_REPO = "ngoctan1294/gmm-em-bankchurners"
+DATA_PATH = "data/BankChurners.csv"
+DATA_REF = "main"           # nhánh lấy dữ liệu
+COLAB_URL = f"https://colab.research.google.com/github/{GITHUB_REPO}/blob/main/notebooks/GMM_EM_BankChurners.ipynb"
+
+# Ô cài đặt. Token chỉ đọc từ Colab Secrets (hoặc biến môi trường GITHUB_TOKEN khi chạy ngoài Colab),
+# không bao giờ ghi vào notebook. GitHub Contents API với Accept raw tải được file từ repo private.
+SETUP_TEMPLATE = '''from pathlib import Path
+import os, urllib.request
+
+for d in DIRS:
+    Path(d).mkdir(parents=True, exist_ok=True)
+
+REPO, DATA_PATH, REF = REPO_VALUE, PATH_VALUE, REF_VALUE
+
+
+def get_token():
+    """Token GitHub chỉ đọc: Colab Secrets (🔑, tên GITHUB_TOKEN) hoặc biến môi trường."""
+    try:
+        from google.colab import userdata
+        return userdata.get("GITHUB_TOKEN")
+    except Exception:
+        return os.environ.get("GITHUB_TOKEN")
+
+
+def download_data(token):
+    """Tải DATA_PATH từ repo (kể cả private) qua GitHub Contents API."""
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{REPO}/contents/{DATA_PATH}?ref={REF}",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json"})
+    with urllib.request.urlopen(req) as r:
+        Path(DATA_PATH).write_bytes(r.read())
+
+
+if not Path(DATA_PATH).exists():
+    token = get_token()
+    if token:
+        download_data(token)
+        print("Đã tải", DATA_PATH, "từ", REPO)
+    else:
+        print("Chưa có GITHUB_TOKEN trong Colab Secrets (🔑). Chọn file BankChurners.csv để upload:")
+        from google.colab import files
+        name = next(iter(files.upload()))
+        Path(name).rename(DATA_PATH)
+print(DATA_PATH, Path(DATA_PATH).stat().st_size, "bytes")'''
+
+
+def setup_code(steps):
+    dirs = ["src/shared", "data", "outputs/figures", "outputs/tables"] + [f"src/{s}" for s in steps]
+    return (SETUP_TEMPLATE.replace("DIRS", repr(dirs)).replace("REPO_VALUE", repr(GITHUB_REPO))
+            .replace("PATH_VALUE", repr(DATA_PATH)).replace("REF_VALUE", repr(DATA_REF)))
 
 
 def pipeline_steps():
@@ -61,22 +112,18 @@ def build(out_path):
     steps = pipeline_steps()
     cells = [new_markdown_cell(
         f"# {TITLE}\n\n"
+        f"[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)]({COLAB_URL})\n\n"
         "Notebook sinh tự động từ `src/` bằng `tools/build_notebook.py`. **Không sửa tay**: sửa trong `src/` rồi sinh lại.\n\n"
         "Mỗi ô `%%writefile` hiện đầy đủ code của một file; ô ngay sau mỗi bước chạy bước đó và hiện kết quả.\n\n"
         "Thứ tự: cấu hình → phần dùng chung → " + " → ".join(steps) + " → lưu số liệu.")]
 
-    cells += [new_markdown_cell("## Cài đặt\n\nTạo thư mục; cần file `data/BankChurners.csv`."),
-              new_code_cell(
-                  "from pathlib import Path\n"
-                  "for d in ['src/shared', 'data', 'outputs/figures', 'outputs/tables', "
-                  + ", ".join(repr(f"src/{s}") for s in steps) + "]:\n"
-                  "    Path(d).mkdir(parents=True, exist_ok=True)\n"
-                  f"DATA_URL = {DATA_URL!r}\n"
-                  "if not Path('data/BankChurners.csv').exists():\n"
-                  "    if DATA_URL:\n"
-                  "        import urllib.request; urllib.request.urlretrieve(DATA_URL, 'data/BankChurners.csv')\n"
-                  "    else:\n"
-                  "        print('Cần đặt BankChurners.csv vào thư mục data/')")]
+    cells += [new_markdown_cell(
+                  "## Cài đặt\n\n"
+                  "Tạo thư mục và tải `data/BankChurners.csv` từ repo GitHub (private).\n\n"
+                  "**Lần đầu trên Colab:** bấm 🔑 (Secrets) ở thanh bên trái → *Add new secret* → tên `GITHUB_TOKEN`, "
+                  "giá trị là fine-grained token chỉ có quyền **Contents: Read-only** cho repo này → bật *Notebook access*. "
+                  "Không dán token vào ô code. Không có token thì ô dưới sẽ hỏi upload file tay."),
+              new_code_cell(setup_code(steps))]
 
     cells += [new_markdown_cell("## Cấu hình\n\n" + docstring(ROOT / "config.py")),
               writefile_cell(ROOT / "config.py"),

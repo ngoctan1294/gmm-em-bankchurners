@@ -11,6 +11,7 @@ OUT_DIR = ROOT / "outputs"
 FIG_DIR = OUT_DIR / "figures"
 TABLE_DIR = OUT_DIR / "tables"
 NUMBERS_JSON = OUT_DIR / "numbers.json"
+STEP_DIR = OUT_DIR / "steps"          # numbers + ctx của từng bước khi chạy --step N
 
 # ---- Dữ liệu ----
 FEATURES = ["Total_Trans_Ct", "Total_Trans_Amt"]

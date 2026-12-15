@@ -1,10 +1,10 @@
 # 04 · `src/step3_training/` — B3 · Refit & chẩn đoán EM
 
-**Mục tiêu:** fit lại mô hình đã chốt (k=4, `full`) một lần trên toàn bộ Train để có mô hình chính thức; chẩn đoán EM; minh họa từng vòng EM.
+**Mục tiêu:** fit lại mô hình đã chốt (k=4, `full`) một lần trên toàn bộ Train để có mô hình chính thức; chẩn đoán EM.
 **Dữ liệu dùng:** chỉ Train.
-**Slide:** 12–15, 25, backup B6, B8.
+**Slide:** 15, 25, backup B8.
 
-Thứ tự trong `pipeline.run`: `fit` → `diagnostics` → `ninit_check` → `em_trace` → `figures`.
+Thứ tự trong `pipeline.run`: `fit` → `diagnostics` → `ninit_check` → `figures`.
 
 ---
 
@@ -59,29 +59,10 @@ Thứ tự trong `pipeline.run`: `fit` → `diagnostics` → `ninit_check` → `
 
 ---
 
-## `em_trace.py` — Tái hiện bảng tính tay EM trong Excel
-
-Mục đích: slide 12–14 và backup B6 dùng **đúng** số của bảng Excel của Hiếu, nhưng do code sinh ra.
-
-### `trace(Z, n_iter=25) -> dict`
-- **Khởi tạo cố định (như Excel):** k=2; π = (0,5; 0,5); μ₁ = (−1, −1), μ₂ = (1, 1); Σ₁ = Σ₂ = I.
-- **Thuật toán:** lặp `e_step` → `m_step` của `shared.em_scratch` (`reg_covar=0` cho khớp Excel), lưu sau mỗi vòng: π, μ, Σ, det Σ, tổng LL, ΔL; dừng khi ΔL < 1e-3 (Excel dừng ở vòng 21, ΔL = 0,00062).
-- **Thư viện:** `shared.em_scratch`.
-- **Trả về:** danh sách tham số theo vòng; γ, d², mật độ của 5 khách hàng đầu ở vòng 1.
-
-### `export_tables(trace_result) -> None`
-- `tables/em_trace_iter1.csv`: 5 khách hàng × (Zx, Zy, d₁², d₂², N₁, N₂, π·N, mẫu số, γ₁, γ₂, ln mẫu).
-- `tables/em_trace_ll.csv`: vòng × (tổng LL, ΔL, π₁, μ₁, Σ₁…).
-- **Kiểm:** vòng 1 phải khớp Excel sheet 2.1; vòng cuối khớp sheet 2.21 (LL −12.256,17).
-
----
-
 ## `figures.py`
 
 | Hàm | Hình | Slide |
 |---|---|---|
-| `plot_em_snapshots(trace_result, Z)` | 4 ô: vòng 0, 1, 5, cuối — elip 2 thành phần trên nền điểm dữ liệu | 14 |
-| `plot_ll_curve(trace_result)` | Tổng LL theo vòng (đường tăng đơn điệu, đi ngang khi hội tụ) | 14 |
 | `plot_clusters(model, X_train, labels)` | Scatter 4 cụm (đơn vị gốc), elip 2σ, tâm, nhãn tên cụm | 25 |
 
 Thư viện: `matplotlib`; `shared.style.draw_ellipse`. Elip ở đơn vị gốc: biến đổi Σ bằng `D Σ D` với `D = diag(scaler.scale_)`.
@@ -94,6 +75,7 @@ Thư viện: `matplotlib`; `shared.style.draw_ellipse`. Elip ở đơn vị gố
 1. `model, order = fit.fit_final(...)` → `tables/params_k4.csv` (π, μ chuẩn hóa và gốc, Σ); ghi `model.pi.c*`, `model.mean.c*`.
 2. `diag = diagnostics.diagnostics(model, Z_train)` → ghi `diag.*`.
 3. `ninit_check.double_check`, `stuck_evidence` → `tables/ninit_evidence.csv`; ghi `ninit.*`.
-4. `tr = em_trace.trace(Z_train)`; `em_trace.export_tables(tr)`.
-5. Gọi `figures`.
-6. Thêm `model, order, diagnostics` vào `ctx`.
+4. Gọi `figures`.
+5. Thêm `model, order, labels_train, diagnostics` vào `ctx`.
+
+**Đã bỏ (15/12, nhóm review):** `em_trace.py` (tái hiện bảng Excel EM k=2, slide 12–14, B6). Excel chia Train bằng `RAND()` nên số không khớp với code; slide 12–14 dùng bảng Excel của Hiếu.

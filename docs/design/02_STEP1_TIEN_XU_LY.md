@@ -91,9 +91,9 @@ Thứ tự trong `pipeline.run`: `load` → `split` → `standardize` → `eda` 
 
 | Hàm | Hình | Slide | Ghi chú |
 |---|---|---|---|
-| `plot_eda(X_train)` | Histogram 2 biến + scatter Ct × Amt | 21 | scatter có alpha nhỏ (~0,2) vì 8.101 điểm |
-| `plot_kde(X_train, peaks)` | Đường KDE của Amt, đánh dấu 4 đỉnh | 21 | ghi giá trị đỉnh trực tiếp |
-| `plot_zscore(X_train, Z_train)` | Scatter trước/sau chuẩn hóa, hai trục cùng tỉ lệ | 22 | thấy rõ chênh lệch thang đo |
+| `plot_eda(X_train, corr, skews)` → `s21_eda.png` | Histogram 2 biến (tiêu đề ghi độ lệch) + scatter Ct × Amt (tiêu đề ghi Pearson, Spearman) | 21 | scatter có alpha nhỏ (~0,2) vì 8.101 điểm |
+| `plot_kde(peaks)` → `s21_kde_amt.png` | Đường KDE của Amt, đánh dấu 4 đỉnh | 21 | ghi giá trị đỉnh trực tiếp |
+| `plot_zscore(X_train, Z_train)` → `s22_zscore.png` | Scatter trước/sau chuẩn hóa; ô "trước" hai trục cùng khoảng [0, max] | 22 | thấy rõ chênh lệch thang đo |
 
 Thư viện: `matplotlib.pyplot`; dùng `shared.style.setup()` và `save_fig()`.
 
@@ -102,11 +102,11 @@ Thư viện: `matplotlib.pyplot`; dùng `shared.style.setup()` và `save_fig()`.
 ## `pipeline.py`
 
 ### `run(ctx, store) -> ctx`
-1. `data = load.load()`; ghi `data.n_total`, `data.n_duplicates`, `data.churn_rate`.
+1. `data = load.load()`; ghi `data.n_total`, `data.n_duplicates`, `data.churn_pct` (%).
 2. `idx_train, idx_test = split.split(data["X"], data["churn"])`; ghi `split.n_train`, `split.n_test`, `split.churn_test_pct`.
-3. `scaler, Z_train, Z_test = scale.standardize(...)`; ghi `scale.mean_*`, `scale.std_*`.
-4. `eda.correlation`, `eda.skewness`, `eda.kde_peaks`; ghi `eda.*`.
+3. `scaler, Z_train, Z_test = scale.standardize(...)`; ghi `scale.mean.{ct,amt}`, `scale.std.{ct,amt}`, `scale.test_mean.{ct,amt}` (trung bình Z trên Test, gần 0 nhưng không bằng 0).
+4. `eda.correlation`, `eda.skewness`, `eda.kde_peaks`; ghi `eda.pearson`, `eda.spearman`, `eda.skew.{ct,amt}`, `eda.kde.n_peaks_amt`, `eda.kde.peak{i}_amt`; `eda.describe` cho bảng.
 5. `scale.zscore_contrast(X_train, ctx["n_init"])`; ghi `zscore.ari_gmm`, `zscore.ari_kmeans`.
-6. Ghi bảng `tables/describe.csv` (mean, std, min, median, max của Train).
+6. Ghi bảng `tables/describe_train.csv` (mean, std, min, median, max của Train).
 7. Gọi `figures`.
 8. Thêm vào `ctx`: `df, X, X_train, X_test, idx_train, idx_test, scaler, Z_train, Z_test, churn, credit_limit, eda`.
