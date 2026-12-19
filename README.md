@@ -1,100 +1,61 @@
 # GMM–EM · Phân khúc khách hàng thẻ tín dụng (BankChurners)
 
-Code cho đồ án môn Toán cho Khoa học máy tính (CS115). Phụ trách code: Tân.
+Đồ án môn Toán cho Khoa học máy tính (CS115). Code cho B1/B2 nằm trong `src/`; B3–B5 và phụ lục là các bước tiếp theo của pipeline.
 
-**Nguyên tắc:** code là nguồn số liệu duy nhất cho slide. Mọi con số trên slide lấy từ `outputs/numbers.json`, mọi hình lấy từ `outputs/figures/`. Không gõ tay số vào slide.
+## Trạng thái cập nhật 18/12/2026
 
-> **Trạng thái:** mới dựng khung. Các hàm còn `raise NotImplementedError`; cấu hình đánh dấu "CHỜ CHỐT" trong `config.py` cần nhóm thống nhất trước khi chạy số liệu chính thức.
+B1 và B2 đã được rà soát, cập nhật và chạy trên dữ liệu thật ở chế độ diagnostic. Bản notebook kết hợp B1+B2 chạy hết 9 code cell. B4, B5 và phụ lục vẫn có phần pipeline chưa triển khai; vì vậy kết quả diagnostic B1/B2 không phải output official của toàn đồ án và chưa được dùng làm số cuối cho slide.
 
-## Cài đặt
+| Phần | Trạng thái |
+|---|---|
+| B1 · Tiền xử lý | Đã kiểm tra dữ liệu, split 80/20 không stratify seed 42, EDA Train-only, so sánh scaler fit Train-only, checkpoint. |
+| B2 · Chọn mô hình | Đã chạy đủ 40 tổ hợp K=1…10 × 4 covariance; CV 5-fold cho từng tổ hợp (200 fold). Không dùng Test, churn, Silhouette hoặc 1-SE để chọn mô hình. |
+| B3 · Fit và chẩn đoán EM | Có implementation trước đó; lượt công việc này không chạy lại B3. |
+| B4–B5 và phụ lục | Chưa hoàn thiện pipeline; xem `run_all.py` và các module tương ứng. |
 
-```bash
+Trong run diagnostic mới nhất, 40/40 candidate và 200/200 fold hợp lệ, hội tụ/đánh giá không có warning. BIC và AIC ưu tiên K=8/full; ICL-MAP ưu tiên K=4/full; CV mean LL ưu tiên K=10/full; mean uncertainty nhỏ nhất là K=2/spherical. Cấu hình đã duyệt K=4/full được giữ nguyên. Proposal diagnostic là K=4/full, `pending_review`; chưa tự động thay đổi quyết định hoặc publish kết quả official.
+
+## Cài đặt và chạy
+
+```powershell
 pip install -r requirements.txt
+python tools/run_step1_step2.py                 # run B1+B2 vào thư mục diagnostic mới
+python tools/run_step1_step2.py --run-id review1 # đặt tên thư mục run riêng
+pytest -q tests/test_step1_load_split.py tests/test_step1_eda.py tests/test_step1_scale.py tests/test_step1_pipeline_figures.py tests/test_step2_grid.py tests/test_step2_criteria.py tests/test_step2_pick_k.py tests/test_step2_pipeline_figures.py
+python tools/build_notebook.py --build-step-notebooks
+python tools/build_docs.py
 ```
 
-## Chạy
-
-```bash
-python run_all.py           # chạy B1 → B5 + phụ lục, xuất outputs/
-python run_all.py --fast    # thử nhanh (n_init nhỏ), KHÔNG dùng số này cho slide
-pytest                      # kiểm chứng cài đặt EM
-python tools/check_slide_numbers.py slides.pptx   # so số trên slide với numbers.json
-python tools/build_notebook.py              # sinh notebooks/GMM_EM_BankChurners.ipynb từ src/
-python tools/build_notebook.py --execute    # sinh và chạy luôn (lưu kết quả vào notebook)
-python tools/build_docs.py                  # sinh docs/CODE_GUIDE.html (giải thích từng file, từng hàm)
-```
-
-## Cấu trúc
-
-`src/` tổ chức theo kiểu component của frontend: **mỗi bước một thư mục**, `__init__.py` chỉ export `run` (như `index.js`), `pipeline.py` ghép các phần trong bước, `figures.py` vẽ hình riêng của bước đó. Phần dùng chung nằm trong `shared/` (như `components/common` + theme).
-
-```
-code_gmm/
-├── config.py                    # mọi tham số (một chỗ duy nhất)
-├── run_all.py                   # chạy lần lượt các bước, truyền ctx
-├── data/BankChurners.csv
-├── src/
-│   ├── shared/                  # dùng chung
-│   │   ├── numbers.py           # kho số cho slide (khóa → giá trị → chuỗi hiển thị kiểu Việt)
-│   │   ├── style.py             # màu + marker 4 cụm, font, lưu hình theo số slide
-│   │   ├── em_scratch.py        # EM tự cài (NumPy) cho tests và minh họa
-│   │   └── context.py           # danh sách khóa trong ctx của từng bước
-│   ├── step1_preprocessing/     # B1 · load, split, scale (+ đối chứng Z-score), eda, figures
-│   ├── step2_model_selection/   # B2 · grid (Σ × k), criteria (BIC, ΔBIC, ICL, CV, P10…), pick_k, figures
-│   ├── step3_training/          # B3 · fit, diagnostics, ninit_check, em_trace (bảng Excel), figures
-│   ├── step4_evaluation/        # B4 · holdout, stability, kmeans_baseline, figures
-│   ├── step5_posthoc/           # B5 · profile, stats_tests (Wilson, Fisher), naming, figures
-│   └── appendix/                # phụ lục · yeo_johnson, five_vars, wide_k, figures
-├── tests/                       # kiểm chứng: tính tay, LL đơn điệu, khớp sklearn, dữ liệu tổng hợp, tái lập
-├── tools/
-│   ├── check_slide_numbers.py
-│   ├── build_notebook.py        # src/ → notebook (mỗi file một ô %%writefile, mỗi bước một ô chạy)
-│   └── build_docs.py            # src/ → docs/CODE_GUIDE.html
-├── docs/CODE_GUIDE.html         # hướng dẫn code, sinh tự động — không sửa tay
-├── notebooks/                   # notebook sinh tự động — không sửa tay
-└── outputs/                     # sinh ra khi chạy: numbers.json, tables/*.csv, figures/*.png
-```
-
-Mỗi thư mục bước có dạng:
-
-```
-stepN_xxx/
-├── __init__.py      # from .pipeline import run   (chỉ export run)
-├── pipeline.py      # run(ctx, store): gọi các phần bên dưới, ghi số, trả ctx
-├── <phần>.py        # logic từng phần (ví dụ grid.py, criteria.py)
-└── figures.py       # hình của bước này → outputs/figures/sNN_*.png
-```
-
-## Pipeline
-
-| Bước | Module | Dùng dữ liệu | Slide |
-|---|---|---|---|
-| B1 · Tiền xử lý | `step1_preprocessing/` | Train (Test chỉ được transform) | 3, 20–22 |
-| B2 · Chọn mô hình | `step2_model_selection/` | Train (CV theo fold) | 17, 18, 24, B4 |
-| B3 · Refit & chẩn đoán EM | `step3_training/` | Train | 12–15, 25, B6, B8 |
-| B4 · Kiểm chứng nội | `step4_evaluation/` | **Mở Test đúng một lần** | 27, 28 |
-| B5 · Hậu kiểm | `step5_posthoc/` | Test + nhãn churn, hạn mức | 26, 29, B7 |
-| Phụ lục | `appendix/` | Train | B5, B9 |
-
-Bảng ánh xạ đầy đủ slide ↔ module ↔ output: `PLAN_CODE_VA_SLIDE.md` (mục 3), trong thư mục `Tân/04_Plan_Code`.
-
-## Quy tắc
-
-1. Test chỉ mở một lần, ở B4. Nhãn churn chỉ dùng ở B5.
-2. Scaler fit trên Train; trong CV thì fit lại theo từng fold.
-3. Thứ tự cụm cố định: sắp theo trung bình `Total_Trans_Amt` tăng dần. Mỗi cụm một màu và một kiểu marker cố định trên mọi hình.
-4. Số trong `numbers.json` có chuỗi hiển thị kiểu Việt (`19.956,9`); slide copy đúng chuỗi đó.
-5. Sau khi chốt bản v1.0, mọi thay đổi code ghi vào `CHANGELOG.md` kèm danh sách số bị ảnh hưởng.
-
-## Tài liệu liên quan
-- `LY_DO_CHON_K4.md`: lý do chọn K = 4.
-- `PLAN_CODE_VA_SLIDE.md`: plan, cấu hình chung đề xuất, ánh xạ slide.
-- Research kiểm chứng: `RESEARCH_TAN_BO_SUNG.md`, `VERIFY_FLOW.md`.
+Runner không ghi đè run cũ. Reports, CSV, figures, checkpoint, `numbers.json` diagnostic và `run_metadata.json` được lưu trong `outputs/.staging/<run-id>/diagnostic/`.
 
 ## Notebook
 
-`notebooks/GMM_EM_BankChurners.ipynb` sinh tự động từ `src/` bằng `tools/build_notebook.py`. Mỗi file trong `src/` thành một ô `%%writefile` (code giống hệt), sau mỗi bước có một ô chạy bước đó để hiện kết quả. Notebook tự chứa nên chạy được trên Colab chỉ cần thêm `data/BankChurners.csv`. **Nguồn chính vẫn là `src/`**: sửa code ở `src/` rồi chạy lại script, không sửa tay notebook.
+- `01_Data_Preprocessing.ipynb` và bản `_Colab`: B1.
+- `02_Model_Selection.ipynb` và bản `_Colab`: B2.
+- `GMM_EM_Step1_Step2.ipynb`: chạy kết hợp B1 rồi B2, tạo báo cáo trong run diagnostic mới.
+- `GMM_EM_Colab_Updated.ipynb`: bản Colab kết hợp, gọi pipeline hiện tại và hiển thị fitted GMM từ cache Step 2.
 
-## Hướng dẫn code
+Notebook import trực tiếp source trong `src/`; Colab có phần cấu hình project root và Google Drive. Notebook Colab mới đã sinh nhưng chưa chạy trên runtime Colab/Drive thật. Quy tắc chart và cách chuyển notebook xem tại `docs/design/09_CHARTS_AND_NOTEBOOK.md`. `GMM_EM_BankChurners.ipynb` là notebook pipeline tổng trước đó; file này không được thay thế trong lượt cập nhật B1/B2.
 
-`docs/CODE_GUIDE.html` giải thích từng file và chức năng từng hàm, kèm trạng thái (xong / chưa viết). Nội dung đọc từ docstring trong code, nên sửa code rồi chạy lại `python tools/build_docs.py` là tài liệu cập nhật.
+## Cấu trúc chính
+
+```text
+config.py
+run_all.py
+data/BankChurners.csv
+src/
+  shared/
+  step1_preprocessing/
+  step2_model_selection/
+  step3_training/
+  step4_evaluation/
+  step5_posthoc/
+  appendix/
+notebooks/
+outputs/
+tools/
+tests/
+docs/
+```
+
+Chi tiết method và contract ở `docs/design/02_STEP1_TIEN_XU_LY.md` và `docs/design/03_STEP2_CHON_MO_HINH.md`. Kết quả lần chạy mới nhất được ghi ở `UPDATE_SUMMARY.md` và `CHANGELOG.md`.

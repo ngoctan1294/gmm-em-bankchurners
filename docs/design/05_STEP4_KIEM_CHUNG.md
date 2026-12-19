@@ -31,7 +31,7 @@ Thứ tự trong `pipeline.run`: `holdout` → `stability` → `kmeans_baseline`
 - **Thuật toán:** với mỗi seed, `make_gmm(4, n_init=n_init, seed=s).fit(Z_train).predict(Z_train)`; ARI cho mọi cặp seed (45 cặp).
 - **Trả về:** `mean`, `std`, `min` của ARI.
 - **Thư viện:** `sklearn.metrics.adjusted_rand_score`, `itertools.combinations`.
-- **Kỳ vọng:** `n_init=50`: ARI = 1,0; `n_init=1`: trung bình ~0,98, nhỏ nhất ~0,96 (chạy thêm để minh họa).
+- Dùng cấu hình GMM đã khóa với `N_INIT=20` cho mọi seed; không so sánh các giá trị n_init khác. ARI seed stability mô tả độ tái lập giữa seed, không phải đối chứng n_init.
 - **Diễn giải đúng:** ARI = 1 nghĩa là **tối ưu hóa tái lập** nhờ `n_init` lớn, **không** chứng minh cụm ổn định khi đổi dữ liệu. Bằng chứng ổn định theo dữ liệu nằm ở B2 (ICL 11/11 split).
 
 ---

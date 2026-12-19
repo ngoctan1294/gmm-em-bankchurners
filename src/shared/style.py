@@ -53,10 +53,15 @@ def setup():
 
 
 def save_fig(fig, slide, name):
-    """Lưu vào config.FIG_DIR với tên sNN_name.png (NN là số slide, ví dụ 21 → s21, "B4" → sB4)."""
-    config.FIG_DIR.mkdir(parents=True, exist_ok=True)
+    """Lưu hình vào output directory của mode active với tên sNN_name.png.
+
+    slide là số slide (ví dụ 21 → s21) hoặc nhãn backup (ví dụ ``B4`` → sB4).
+    Mode mặc định là official; run_all kích hoạt mode trước khi pipeline vẽ.
+    """
+    figure_dir = config.output_paths().figures
+    figure_dir.mkdir(parents=True, exist_ok=True)
     tag = f"{slide:02d}" if isinstance(slide, int) else str(slide)
-    path = config.FIG_DIR / f"s{tag}_{name}.png"
+    path = figure_dir / f"s{tag}_{name}.png"
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
     return path

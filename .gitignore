@@ -3,6 +3,13 @@ __pycache__/
 .pytest_cache/
 .venv/
 outputs/numbers.json
+outputs/run_metadata.json
 outputs/tables/*.csv
 outputs/figures/*.png
+outputs/*/numbers.json
+outputs/*/run_metadata.json
+outputs/*/tables/*.csv
+outputs/*/figures/*.png
+outputs/.staging/
 !outputs/**/.gitkeep
+outputs/

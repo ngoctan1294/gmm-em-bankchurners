@@ -133,7 +133,7 @@ def ctx_line(folder):
             f'<div><b>Thêm vào ctx:</b> <code>{esc(give.group(1)) if give else "—"}</code></div></div>')
 
 
-def build():
+def build(output=OUT):
     order = run_order()
     toc, body, stats = [], [], {"xong": 0, "viết một phần": 0, "chưa viết": 0, "—": 0}
 
@@ -216,9 +216,10 @@ def build():
 </section>"""
     toc.insert(0, '<a class="t2" href="#tong-quan">Tổng quan</a>')
     page = TEMPLATE.replace("{{TOC}}", "".join(toc)).replace("{{BODY}}", intro + "".join(body))
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(page, encoding="utf-8")
-    print(f"Đã sinh {OUT} · {sum(stats.values())} file · {stats}")
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(page, encoding="utf-8")
+    print(f"Đã sinh {output} · {sum(stats.values())} file · {stats}")
 
 
 TEMPLATE = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
@@ -267,4 +268,8 @@ table.funcs td:first-child{width:38%}table.consts td:first-child{width:22%}
 {{BODY}}</main></body></html>"""
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=OUT,
+                        help="đường dẫn HTML đích (mặc định docs/CODE_GUIDE.html)")
+    build(parser.parse_args().output)

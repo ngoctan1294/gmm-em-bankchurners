@@ -1,112 +1,46 @@
 # 02 · `src/step1_preprocessing/` — B1 · Tiền xử lý
 
-**Mục tiêu:** đọc dữ liệu, chia Train/Test, chuẩn hóa Z-score (chỉ học trên Train), khám phá dữ liệu.
-**Dữ liệu dùng:** toàn bộ để đọc và chia; sau khi chia, mọi phép học chỉ trên Train.
-**Slide:** 3, 20, 21, 22.
+**Mục tiêu:** kiểm tra dữ liệu, chia Train/Test, mô tả Train và tạo dữ liệu chuẩn hóa cho B2.
+**Dữ liệu dùng:** CSV để kiểm tra schema và chia vị trí; sau khi chia, EDA và fit scaler chỉ dùng Train.
+**Slide:** 3, 20–22.
 
-Thứ tự trong `pipeline.run`: `load` → `split` → `standardize` → `eda` → `zscore_contrast` → `figures`.
+Thứ tự chạy: audit/load → positional split → EDA Train → so sánh scaler trên Train → fit `StandardScaler` trên Train → transform Test → lưu checkpoint/artifacts.
 
----
+## Quyết định và kiểm tra dữ liệu
 
-## `load.py`
-
-### `load() -> dict`
-- **Làm gì:** đọc CSV, kiểm tra dòng trùng, tách các mảng cần dùng.
-- **Thư viện:** `pandas.read_csv(config.DATA_CSV)`; `DataFrame.duplicated().sum()`.
-- **Trả về:**
-  | Khóa | Kiểu | Ghi chú |
-  |---|---|---|
-  | `df` | `DataFrame` 10.127 × 21 | bản gốc, giữ cho phụ lục |
-  | `X` | `ndarray (10127, 2)` float | `df[config.FEATURES]` |
-  | `churn` | `ndarray (10127,)` int | `(df.Attrition_Flag == "Attrited Customer")` |
-  | `credit_limit` | `ndarray (10127,)` float | `df.Credit_Limit` |
-  | `n_duplicates` | `int` | kỳ vọng **0** |
-- **Không** xóa dòng trùng một cách máy móc: chỉ đếm và ghi số. Bộ dữ liệu không có dòng trùng.
-- **Bỏ** cột `CLIENTNUM` (định danh) và hai cột `Naive_Bayes_Classifier_*` cuối file (rò rỉ nhãn) khỏi mọi phân tích.
-
----
-
-## `split.py`
-
-### `split(X, y) -> (idx_train, idx_test)`
-- **Làm gì:** chia 80/20.
-- **Thuật toán (khớp code gốc của nhóm, để tái lập số đã kiểm chứng):**
-  ```
-  perm = np.random.RandomState(config.SEED).permutation(N)
-  n_test = ceil(config.TEST_SIZE * N)        # 2.026
-  idx_test, idx_train = perm[:n_test], perm[n_test:]
-  ```
-- **Nếu `config.STRATIFY = True`:** dùng `sklearn.model_selection.train_test_split(np.arange(N), test_size=..., random_state=..., stratify=y)`. Số liệu sẽ khác bản không stratify (BIC k=4 = 19.934,6 thay vì 19.956,9).
-- **Thư viện:** `numpy` (hoặc `sklearn.model_selection.train_test_split`).
-- **Kỳ vọng:** 8.101 / 2.026; churn trên Test 16,14%.
-
----
-
-## `scale.py`
-
-### `standardize(X_train, X_test) -> (scaler, Z_train, Z_test)`
-- **Công thức:** `z = (x − μ) / σ`, μ và σ (ddof = 0) tính **trên Train**.
-- **Thư viện:** `sklearn.preprocessing.StandardScaler().fit(X_train)`; `transform` cả hai.
-- **Kỳ vọng:** μ = (64,91; 4.402,99), σ = (23,55; 3.401,50); Test sau chuẩn hóa có mean (−0,0104; 0,0016), không đúng bằng 0 — dấu hiệu không rò rỉ.
-
-### `zscore_contrast(X_train, n_init) -> dict`
-- **Làm gì:** đối chứng trước/sau chuẩn hóa (Checklist #6).
-- **Thuật toán:**
-  ```
-  Z = StandardScaler().fit_transform(X_train)
-  nhãn_GMM_thô = make_gmm(4).fit(X_train).predict(X_train)
-  nhãn_GMM_Z   = make_gmm(4).fit(Z).predict(Z)
-  nhãn_KM_thô  = make_kmeans(4).fit_predict(X_train)
-  nhãn_KM_Z    = make_kmeans(4).fit_predict(Z)
-  ari_gmm = ARI(nhãn_GMM_thô, nhãn_GMM_Z); ari_kmeans = ARI(nhãn_KM_thô, nhãn_KM_Z)
-  ```
-- **Thư viện:** `sklearn.metrics.adjusted_rand_score`; `shared.models.make_gmm`, `make_kmeans`.
-- **Kỳ vọng:** `ari_gmm ≈ 0,97`, `ari_kmeans ≈ 0,50`.
-- **Diễn giải đúng:** GMM `full` gần như bất biến với phép co giãn tuyến tính (Mahalanobis tự điều chỉnh theo Σ); ARI chưa đúng bằng 1 chỉ vì `tol=1e-3` dừng sớm (với `tol=1e-10` ARI = 1). K-Means dùng khoảng cách Euclid nên bị biến Amt lấn át. Z-score vẫn cần cho khởi tạo K-Means, cho `reg_covar` và để đọc tham số.
-
----
+- Dataset có 10.127 dòng, 21 cột. Lượt diagnostic ngày 18/12/2026 không phát hiện giá trị thiếu, NaN/Inf, dòng trùng hoàn toàn, bản ghi trùng sau khi bỏ CLIENTNUM hoặc CLIENTNUM trùng.
+- Không xóa hay điền dữ liệu tự động. `load.audit_data(df)` ghi lại schema/chất lượng; `load.load()` dừng với lỗi rõ ràng nếu có lỗi dữ liệu làm vi phạm contract.
+- X chỉ gồm `Total_Trans_Ct` và `Total_Trans_Amt`. Không đưa `Attrition_Flag`, `Credit_Limit`, `CLIENTNUM` hoặc các cột không thuộc FEATURES vào X. Churn và Credit_Limit được giữ riêng để dùng ở bước hậu kiểm.
+- Split giữ quyết định đã duyệt: 80/20, shuffle, `STRATIFY=False`, seed 42; 8.101 Train và 2.026 Test. Split thực hiện trên vị trí dòng để giữ alignment giữa X, churn và Credit_Limit.
 
 ## `eda.py`
 
-### `correlation(X_train) -> dict`
-- **Thư viện:** `scipy.stats.pearsonr`, `scipy.stats.spearmanr`.
-- **Kỳ vọng:** Pearson 0,8077, Spearman 0,8797.
-- **Lưu ý diễn giải:** tương quan cao **không** đủ để "bác bỏ K-Means" hay chứng minh cần `full` (một GMM `diag` 4 cụm vẫn tạo tương quan chung 0,77). Chỉ dùng để mô tả dữ liệu.
+- `describe_features(X_train, feature_names)` xuất mean, population std (`ddof=0`), sample std (`ddof=1`), min, quartiles và max.
+- `correlation(X_train)` xuất Pearson và Spearman. Diễn giải trong bảng chỉ mô tả quan hệ; tương quan không chứng minh nhân quả hay quyết định covariance của GMM.
+- `skewness(X_train)` dùng adjusted Fisher–Pearson skewness (`scipy.stats.skew(..., bias=False)`). Feature hằng được ghi NA.
+- KDE peak count/sensitivity đã bị loại khỏi quy trình cốt lõi vì số đỉnh phụ thuộc bandwidth và prominence.
 
-### `skewness(X_train) -> dict`
-- **Công thức:** `skew = mean(((x − x̄)/s)³)`, s với ddof = 0.
-- **Thư viện:** `scipy.stats.skew(x)` (mặc định `bias=True`, khớp công thức trên).
-- **Kỳ vọng:** Ct ≈ 0,15; **Amt ≈ 2,05** (lệch phải mạnh). Kế hoạch slide đang ghi 1,66 — cần sửa.
+## `scale.py` và `figures.py`
 
-### `kde_peaks(X_train, grid_size=512) -> dict`
-- **Làm gì:** ước lượng mật độ một chiều cho từng biến và tìm các đỉnh.
-- **Thuật toán:** `kde = scipy.stats.gaussian_kde(x)` (bandwidth Scott mặc định); đánh giá trên lưới đều `linspace(min, max, grid_size)`; đỉnh là điểm có mật độ lớn hơn hai điểm kề (`scipy.signal.find_peaks`).
-- **Thư viện:** `scipy.stats.gaussian_kde`, `scipy.signal.find_peaks`.
-- **Kỳ vọng:** Ct có 3 đỉnh (~40, 75, 114); **Amt có 4 đỉnh (~1.949; 4.340; 7.937; 14.564)**, khớp 4 tâm cụm.
-- **Giới hạn:** số đỉnh phụ thuộc bandwidth; ghi rõ bandwidth đã dùng.
+- `compare_scalers(X_train, X_test)` so sánh Raw, Standard, MinMax và Robust. Mỗi transformer chỉ fit trên Train; Test chỉ được transform sau đó. Bảng thống kê dùng để minh họa ảnh hưởng của phép biến đổi, không chạy GMM/K-Means hay ARI để chọn scaler.
+- `StandardScaler` là lựa chọn đã duyệt và được fit một lần trên toàn Train cho B2. Mỗi fold CV ở B2 tự fit scaler riêng trên phần fold-train.
+- Hình EDA thể hiện dữ liệu gốc; hình preprocessing so sánh bốn cách scale. Không còn hình KDE peak, ellipse GMM hay ARI đối chứng ở B1.
 
----
+## `pipeline.py` và contract
 
-## `figures.py`
+Pipeline kiểm tra shape, dtype, thứ tự feature, tính hữu hạn, alignment, phân hoạch disjoint/coverage và tính tái lập của split. Pipeline ghi các bảng `data_schema.csv`, `data_quality.csv`, `split_summary.csv`, `train_eda.csv`, `correlation.csv`, `correlation_interpretation.csv`, `preprocessing_scale_stats.csv`, hai hình và checkpoint Train.
 
-| Hàm | Hình | Slide | Ghi chú |
-|---|---|---|---|
-| `plot_eda(X_train)` | Histogram 2 biến + scatter Ct × Amt | 21 | scatter có alpha nhỏ (~0,2) vì 8.101 điểm |
-| `plot_kde(X_train, peaks)` | Đường KDE của Amt, đánh dấu 4 đỉnh | 21 | ghi giá trị đỉnh trực tiếp |
-| `plot_zscore(X_train, Z_train)` | Scatter trước/sau chuẩn hóa, hai trục cùng tỉ lệ | 22 | thấy rõ chênh lệch thang đo |
+Contract `ctx` giữ các trường cần cho bước sau: `X`, `X_train`, `X_test`, `idx_train`, `idx_test`, `scaler`, `Z_train`, `Z_test`, `churn` và `credit_limit`. Vì vậy B2 tiếp tục dùng được Train đã scale và các chỉ số vị trí; B3–B5 có thể nhận lại biến gốc/nhãn hậu kiểm mà không cần sửa giao diện B1.
 
-Thư viện: `matplotlib.pyplot`; dùng `shared.style.setup()` và `save_fig()`.
+## Kết quả lượt chạy diagnostic
 
----
+Artifacts ở `outputs/.staging/combined_20261218_232912/diagnostic/`. Đây là run diagnostic, không phải output official.
 
-## `pipeline.py`
-
-### `run(ctx, store) -> ctx`
-1. `data = load.load()`; ghi `data.n_total`, `data.n_duplicates`, `data.churn_rate`.
-2. `idx_train, idx_test = split.split(data["X"], data["churn"])`; ghi `split.n_train`, `split.n_test`, `split.churn_test_pct`.
-3. `scaler, Z_train, Z_test = scale.standardize(...)`; ghi `scale.mean_*`, `scale.std_*`.
-4. `eda.correlation`, `eda.skewness`, `eda.kde_peaks`; ghi `eda.*`.
-5. `scale.zscore_contrast(X_train, ctx["n_init"])`; ghi `zscore.ari_gmm`, `zscore.ari_kmeans`.
-6. Ghi bảng `tables/describe.csv` (mean, std, min, median, max của Train).
-7. Gọi `figures`.
-8. Thêm vào `ctx`: `df, X, X_train, X_test, idx_train, idx_test, scaler, Z_train, Z_test, churn, credit_limit, eda`.
+| Mục | Kết quả |
+|---|---:|
+| Dataset | 10.127 × 21 |
+| Train / Test | 8.101 / 2.026 |
+| Lỗi chất lượng thuộc các kiểm tra trên | 0 |
+| Split | 80/20, shuffle, không stratify, seed 42 |
+| Scaler | StandardScaler, fit Train-only |
+| Thời gian B1 | 1,00 giây |

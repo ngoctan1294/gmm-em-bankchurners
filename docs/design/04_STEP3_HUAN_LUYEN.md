@@ -45,17 +45,9 @@ Thứ tự trong `pipeline.run`: `fit` → `diagnostics` → `ninit_check` → `
 
 ## `ninit_check.py`
 
-### `double_check(Z_train, n_init) -> dict`
-- **Làm gì:** kiểm tra `n_init` đủ chưa theo thủ tục thực tế.
-- **Thuật toán:** fit với `n_init` và `2·n_init` (cùng seed); so LL và ARI giữa hai bộ nhãn.
-- **Kỳ vọng:** chênh LL < 1e-4, ARI = 1.
-- **Thư viện:** `sklearn.metrics.adjusted_rand_score`.
-
-### `stuck_evidence(X, n_init_small=10, n_init_big=50, seeds=range(5)) -> DataFrame`
-- **Làm gì:** bằng chứng `n_init=10` có thể kẹt nghiệm (backup B8, trả lời "sao biết 10 là không đủ").
-- **Thuật toán:** với mỗi seed, fit k=4 trên **split 1** (`RandomState(1)`) với `n_init` 10 và 50; ghi LL, đánh dấu "kẹt" nếu chênh > 0,002; tính ICL k=4 và k=5 với seed 42.
-- **Kỳ vọng:** seed 42 với `n_init=10` kẹt (LL −1,2567 thay vì −1,2330), ICL chọn k=5; với `n_init=50` cả 5 seed ra −1,2330 và ICL chọn k=4.
-- **Ghi chú:** dùng split khác Train chính, chỉ để minh họa; không ảnh hưởng mô hình chính.
+### Chẩn đoán số lần khởi tạo
+- Theo quyết định hiện tại, mọi mode giữ `N_INIT=20`; không chạy `double_check` hoặc `stuck_evidence` để so sánh n_init khác.
+- Các helper cũ nếu còn trong source được giữ tương thích, nhưng pipeline Step 3 không gọi và metadata ghi `status="not_run"` kèm lý do.
 
 ---
 

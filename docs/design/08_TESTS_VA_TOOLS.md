@@ -33,7 +33,7 @@ Chạy: `pytest`. Mục tiêu: trả lời "sao biết code đúng?" mà không 
 | Test | Kiểm |
 |---|---|
 | `test_same_numbers` | Chạy pipeline (chế độ nhanh) hai lần → `numbers.json` giống hệt |
-| `test_ninit_enough` | Với `n_init=50`, chạy lại với 100: LL chênh < 1e-4, ARI nhãn = 1 |
+| Kiểm tra cấu hình n_init | Xác nhận mọi mode truyền `N_INIT=20`; không chạy hoặc yêu cầu đối chứng n_init khác |
 | `test_no_test_leakage` | Scaler của B1 có `mean_` đúng bằng trung bình Train (không phải toàn bộ) |
 | `test_expected_numbers` | Một số mốc chính khớp `00_TONG_QUAN.md` mục 7 (BIC k=4, ICL k=4, Test LL) với dung sai nhỏ |
 

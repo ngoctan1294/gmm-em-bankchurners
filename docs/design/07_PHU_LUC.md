@@ -31,10 +31,10 @@ Thứ tự trong `pipeline.run`: `yeo_johnson` → `five_vars` → `wide_k` → 
 - **Làm gì:** Checklist #10 — thêm biến xem phân cụm có đổi nhiều không (trả lời "sao chọn 2 đặc trưng?").
 - **Bộ biến (không dính `Credit_Limit`):** `Total_Trans_Ct`, `Total_Trans_Amt`, `Total_Ct_Chng_Q4_Q1`, `Total_Amt_Chng_Q4_Q1`, `Customer_Age`.
   - **Không dùng** `Avg_Utilization_Ratio` và `Total_Revolving_Bal` cùng lúc: hai biến này tái tạo `Credit_Limit` (sai số trung vị 0,07%), làm rò rỉ biến hậu kiểm.
-- **Thuật toán:** Z-score fit trên Train; `make_gmm(4, n_init=max(n_init, 50))`; ARI giữa nhãn 5 biến và nhãn 2 biến (`base_labels`) trên Train; kiểm suy biến (min π, min λ).
+- **Thuật toán:** Z-score fit trên Train; `make_gmm(4, n_init=20)` theo cấu hình dùng chung; ARI giữa nhãn 5 biến và nhãn 2 biến (`base_labels`) trên Train; kiểm suy biến (min π, min λ).
 - **Thư viện:** `StandardScaler`, `GaussianMixture`, `adjusted_rand_score`, `numpy.linalg.eigvalsh`.
 - **Kỳ vọng:** LL −5,0289; **ARI ≈ 0,81**; min π 0,087, min λ 0,011 (không suy biến).
-- **Bắt buộc `n_init ≥ 50`:** xác suất một lần khởi tạo trúng nghiệm tốt nhất chỉ ~0,02, nên `n_init=10` kẹt ~80% và cho ARI sai là 0,64.
+- Theo quyết định người dùng, không dùng `n_init=50` và không chạy đối chứng n_init khác; các con số kỳ vọng trong tài liệu cũ không phải tiêu chí nghiệm thu hiện hành.
 
 ### `degeneracy_demo(df, idx_train) -> DataFrame` *(tùy chọn)*
 - **Làm gì:** minh họa suy biến thật: bộ 5 biến cũ (có Util, RevBal), k=7, so BIC với `reg_covar` 1e-6 / 1e-5 / 1e-3.
@@ -48,7 +48,7 @@ Thứ tự trong `pipeline.run`: `yeo_johnson` → `five_vars` → `wide_k` → 
 - **Làm gì:** quét k 9–15 (full) để cho thấy tiêu chí mật độ tiếp tục ưu tiên thêm cụm.
 - **Thuật toán:** như `criteria_table` nhưng chỉ BIC, ICL, CV LL, P10, nhóm nhỏ nhất.
 - **Kỳ vọng:** CV LL còn tăng nhẹ tới k 12–14; P10 giảm dưới 0,6; nhóm nhỏ nhất ~140.
-- **Lưu ý:** với k lớn, `n_init=50` có thể vẫn chưa đủ; ghi rõ là minh họa.
+- **Lưu ý:** giữ `N_INIT=20` theo cấu hình chung; không chạy đối chứng n_init khác.
 
 ---
 

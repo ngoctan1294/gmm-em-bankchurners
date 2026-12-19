@@ -1,122 +1,58 @@
 # 03 · `src/step2_model_selection/` — B2 · Chọn mô hình
 
-**Mục tiêu:** chọn kiểu hiệp phương sai Σ (2A, lưới Σ × k) rồi chọn số cụm k (2B, bảng tiêu chí).
-**Dữ liệu dùng:** chỉ Train (`Z_train`; riêng CV dùng `X_train` đơn vị gốc vì phải fit scaler theo fold).
-**Slide:** 17, 18, 24, backup B4.
+**Mục tiêu:** đánh giá mọi tổ hợp K × covariance đã cấu hình và trình bày các tiêu chí riêng để nhóm review.
+**Dữ liệu dùng:** Train. Test và nhãn churn không tham gia chọn mô hình; `Credit_Limit` không thuộc X.
+**Slide:** 17, 18, 24, B4.
 
-Thứ tự trong `pipeline.run`: `grid` → `criteria` → `pick_k` → `figures`.
+Thứ tự chạy: grid fit → CV theo fold → ghép bảng tiêu chí/chẩn đoán → tổng hợp người thắng và đề xuất → figures.
 
-**Lưu ý quan trọng:** mỗi ô (Σ, k) là **một lần chạy EM** để có log-likelihood rồi mới tính BIC/ICL. EM không chạy "sau khi chọn k" mà chạy **bên trong** việc chọn k (trả lời câu hỏi của cô). Sau khi chốt, B3 refit một lần nữa.
+## Cấu hình đã duyệt
 
----
+- Feature: `Total_Trans_Ct`, `Total_Trans_Amt`; StandardScaler đã fit trên Train ở B1.
+- `K=1…10`, covariance `full`, `tied`, `diag`, `spherical`; 40 candidate.
+- `N_INIT=20`, `reg_covar=1e-5`, `tol=1e-3`, `max_iter=300`; seed 42.
+- CV: KFold 5 fold với shuffle/seed đã cấu hình. Với mỗi fold, scaler fit trên fold-train rồi mới transform validation. Candidate dùng cùng cách chia fold.
+- Không dùng Silhouette hay quy tắc 1-SE. Không đọc Test để chọn mô hình và không dùng churn/Credit_Limit làm feature hoặc tiêu chí.
 
-## `grid.py` — 2A · Lưới Σ × k
+Mỗi ô (covariance, K) được fit để lấy likelihood rồi tính tiêu chí in-sample; sau chọn mô hình, B3 sẽ refit trên toàn Train. CV LL là điểm dự báo trên fold-validation, không phải CV BIC.
 
-### `count_params(k, d, cov_type) -> int`
-- **Công thức:** `p = (k − 1) + k·d + p_Σ`, với
-  | Kiểu | p_Σ | p tại k=4, d=2 |
-  |---|---|---|
-  | `full` | k·d(d+1)/2 | 23 |
-  | `tied` | d(d+1)/2 | 14 |
-  | `diag` | k·d | 19 |
-  | `spherical` | k | 15 |
-- **Thư viện:** không. Phải khớp `GaussianMixture._n_parameters()` (dùng làm test).
+## `grid.py`
 
-### `grid_bic(Z_train, n_init) -> DataFrame (32 dòng)`
-- **Thuật toán:**
-  ```
-  for cov in config.COV_TYPES:
-      for k in config.K_RANGE:
-          g = make_gmm(k, cov, n_init).fit(Z_train)
-          dòng = {cov, k, p, ll_total = g.score(Z)·N, BIC = g.bic(Z), AIC = g.aic(Z),
-                  ICL = icl_map(g, Z), converged = g.converged_, n_iter = g.n_iter_}
-  ```
-- **Công thức:** `BIC = −2·ℓ + p·ln N`; `AIC = −2·ℓ + 2p`; ℓ là tổng log-likelihood.
-- **Thư viện:** `GaussianMixture.bic`, `.aic`, `.score`; `shared.models.icl_map`.
-- **Kết quả kỳ vọng:** `full` có BIC thấp nhất ở mọi k ≥ 2; ô BIC nhỏ nhất toàn lưới là (`full`, 8) = 19.266; `diag` k=8 (19.834) thấp hơn `full` k=4 (19.957), nên **không** được nói "full luôn tốt nhất".
-- **Thời gian:** ~0,6 phút với `n_init=50`.
+Số tham số với D chiều là `p=(K−1)+KD+pΣ`:
 
-### `cv_by_cov(X_train, k, n_init) -> dict` *(thêm vào grid.py)*
-- **Làm gì:** CV log-likelihood cho 4 kiểu Σ tại k=4 (Checklist #5).
-- **Thuật toán:** gọi `criteria.cv_loglik(X_train, k, cov, n_init)` cho từng kiểu.
-- **Kỳ vọng:** full −1,2217 > tied −1,3333 > diag −1,3885 > spherical −1,6732.
-- **Ghi chú:** tương đương `GridSearchCV(Pipeline([StandardScaler, GaussianMixture]), {"covariance_type": [...]}, cv=KFold(5))` với điểm mặc định là log-likelihood trung bình. Có thể dùng `GridSearchCV` để đúng chữ trong Checklist, kết quả như nhau.
+| Covariance | `pΣ` | p khi K=4, D=2 |
+|---|---:|---:|
+| full | `K·D(D+1)/2` | 23 |
+| tied | `D(D+1)/2` | 14 |
+| diag | `K·D` | 19 |
+| spherical | `K` | 15 |
 
----
+Grid lưu likelihood, BIC, AIC, ICL-MAP, trạng thái hội tụ, số vòng lặp và lý do nếu candidate không hợp lệ. Trong lượt diagnostic mới, 40/40 candidate hợp lệ và hội tụ, không có cảnh báo.
 
-## `criteria.py` — 2B · Tiêu chí theo k (Σ = full)
+## `criteria.py`
 
-### `cv_loglik(X_train_raw, k, cov_type, n_init) -> (mean, std)`
-- **Thuật toán:**
-  ```
-  for (tr, va) in KFold(5, shuffle=True, random_state=SEED).split(X_train_raw):
-      sc = StandardScaler().fit(X_train_raw[tr])          # fit lại TRONG TỪNG FOLD
-      g  = make_gmm(k, cov_type, n_init).fit(sc.transform(X_train_raw[tr]))
-      điểm.append(g.score(sc.transform(X_train_raw[va])))  # LL trung bình mỗi mẫu
-  return mean(điểm), std(điểm)                              # std với ddof = 0
-  ```
-- **Thư viện:** `sklearn.model_selection.KFold`, `StandardScaler`, `GaussianMixture.score`.
-- **Ghi chú:** đây là CV log-likelihood (mật độ dự báo), **không** phải CV BIC. Log-likelihood trên phần kiểm định đã tự phạt mô hình quá phức tạp, không cộng thêm phạt BIC.
+`criteria_table` ghép grid với CV và certainty diagnostics cho toàn bộ 40 candidate. Bảng CV giữ trung bình và sample standard deviation (`ddof=1`) qua 5 fold; 200/200 fold hợp lệ. Không tính trung bình từ fold lỗi.
 
-### `assignment_certainty(model, Z) -> dict`
-- **Làm gì:** đo mức chắc chắn khi gán cụm.
-- **Thuật toán:** `P = model.predict_proba(Z)`; `c = P.max(1)`.
-  | Khóa | Công thức |
-  |---|---|
-  | `uncertainty` | `mean(1 − c)` |
-  | `p10` | `percentile(c, 10)` |
-  | `pct_below_08` | `mean(c < 0.8) · 100` |
-  | `min_cluster_size` | `min(bincount(P.argmax(1)))` |
-  | `entropy_norm` | `mean(−Σ_k P ln P / ln K)` (K>1) |
-- **Thư viện:** `numpy`.
-- **Kỳ vọng k=4:** uncertainty 0,0182; P10 0,9717; dưới 0,8: 3,33%; nhóm nhỏ nhất 540.
+Các certainty diagnostics gồm mean uncertainty `mean(1−max γ)`, P10 của `max γ`, tỷ lệ mẫu có `max γ < 0,8`, kích thước cụm MAP nhỏ nhất và tỷ lệ cụm nhỏ nhất. Với K=1, đại lượng không định nghĩa được như P10/border/min cluster được ghi NA; mean uncertainty bằng 0 theo quy ước.
 
-### `criteria_table(X_train, Z_train, n_init) -> DataFrame (8 dòng)`
-- **Thuật toán:** với mỗi k = 1…8 (full): fit `make_gmm(k)` trên `Z_train`; tính BIC, AIC, ICL, `assignment_certainty`, Silhouette (k ≥ 2), `cv_loglik`. Sau đó thêm cột:
-  - `dbic_prev = BIC(k−1) − BIC(k)` (dương = cải thiện) và `dbic_prev_pct`;
-  - `dbic_min = BIC(k) − min BIC`.
-- **Silhouette:** `sklearn.metrics.silhouette_score(Z_train, P.argmax(1))`. Với 8.101 điểm tính được trực tiếp (~0,5 GB bộ nhớ cho ma trận khoảng cách); nếu thiếu bộ nhớ dùng `sample_size=5000, random_state=SEED`.
-- **Kỳ vọng (k=4):** BIC 19.956,9; ΔBIC so với k=3: 3.828,6 (16,1%); ICL 20.301,0; CV −1,2216; Silhouette 0,557.
-- **Thời gian:** ~0,8 phút.
+`ΔBIC` được tính giữa các K liên tiếp chỉ trong cùng covariance; chênh lệch so với minimum cũng giữ trong cùng covariance. Giá trị gốc không bị làm tròn trong CSV.
 
----
+## `pick_k.py` và diễn giải
 
-## `pick_k.py`
+Hàm tổng hợp báo winner riêng của từng tiêu chí và các xung đột; nó không tự phê duyệt cấu hình. Quyết định trước đó K=4/full vẫn được giữ nguyên. Nếu báo cáo đề xuất cấu hình mới, status vẫn là `pending_review` cho đến khi con người review.
 
-### `pick_k(table) -> dict[str, int]`
-| Tiêu chí | Quy tắc | Kỳ vọng |
-|---|---|---|
-| BIC, AIC, ICL | argmin | 8, 8, **4** |
-| CV | argmax `cv_mean` | 8 |
-| 1-SE | k nhỏ nhất có `cv_mean ≥ cv_best − std_best/√5` (ESL tr. 244) | 6 (ngưỡng −1,1844) |
-| Uncertainty | argmin, chỉ xét k ≥ 2 | 4 |
-| Silhouette | argmax, chỉ xét k ≥ 2 | 3 |
-| Điểm gãy cuối | k lớn nhất có `dbic_prev_pct ≥ 5%` (heuristic, ESL tr. 519) | 4 |
+| Tiêu chí | Winner trong lượt diagnostic |
+|---|---|
+| BIC nhỏ nhất | K=8 / full, 19.266,0499 |
+| AIC nhỏ nhất | K=8 / full, 18.937,0620 |
+| ICL-MAP nhỏ nhất | K=4 / full, 20.301,1167 |
+| CV mean LL lớn nhất | K=10 / full, −1,1701430 |
+| Mean uncertainty nhỏ nhất (K≥2) | K=2 / spherical, 0,0001205 |
 
-- **Không** trả về "k tốt nhất": k = 4 là quyết định có lý do, ghi ở `config.K_CHOSEN` và giải thích trong `LY_DO_CHON_K4.md`. Hàm này chỉ báo mỗi tiêu chí chọn gì.
-- Thêm cảnh báo nếu `config.K_CHOSEN` khác ICL (để nhóm biết khi đổi dữ liệu).
+K=4/full hội tụ sau 6 vòng: BIC 19.956,9278; ICL-MAP 20.301,1167; CV mean LL −1,2216500 (SD 0,0362706); mean uncertainty 0,0181982; P10 0,9717200; border ratio 0,0333292; cụm nhỏ nhất 540/8.101. Proposal trong report là K=4/full với status `pending_review`; đây là kết quả diagnostic, không thay quyết định đã duyệt.
 
----
+## Figures, outputs và tương thích
 
-## `figures.py`
+Figures hiển thị BIC/AIC, ΔBIC, BIC so với ICL-MAP và certainty/CV theo covariance. Sơ đồ covariance là hình minh họa hình học, không phải fit trên dữ liệu. CSV gồm `criteria_table.csv` (40 dòng), `cv_folds.csv` (200 dòng), winners, summaries và grid.
 
-| Hàm | Hình | Slide |
-|---|---|---|
-| `plot_bic_grid(grid)` | 4 đường BIC theo k (mỗi kiểu Σ một đường, `full` đậm) | 24 |
-| `plot_dbic(criteria)` | Cột ΔBIC (so với k trước), tô bước 3→4 | 24 |
-| `plot_bic_vs_icl(criteria)` | Hai biểu đồ cạnh nhau (không dùng 2 trục y): BIC theo k và ICL theo k, đánh dấu cực tiểu (8 và 4) | 17, 24 |
-| `plot_cov_types()` | 4 ô minh họa dạng elip của 4 kiểu Σ trên dữ liệu thật k=4 | 18 |
-
-Thư viện: `matplotlib`; `shared.style.draw_ellipse`.
-
----
-
-## `pipeline.py`
-
-### `run(ctx, store) -> ctx`
-1. `grid = grid.grid_bic(Z_train, n_init)` → `tables/bic_grid_32.csv`; ghi `bic.<cov>.k<k>`.
-2. `cv = grid.cv_by_cov(X_train, 4, n_init)` → ghi `cv.<cov>.k4`.
-3. `criteria = criteria.criteria_table(...)` → `tables/criteria_k.csv`; ghi `icl.full.k*`, `dbic.*`, `cert.*`.
-4. `k_choice = pick_k.pick_k(criteria)` → ghi `pick.<tiêu chí>`.
-5. Gọi `figures`.
-6. Thêm `grid, criteria, k_choice` vào `ctx`.
+NumberStore giữ khóa full trước đây `b2.full.k{K}.*` và bổ sung khóa tương ứng cho các covariance còn lại, ví dụ `b2.diag.k4.*`. Bảng `ctx['grid']` tiếp tục có cache model để B3 dùng; `ctx['criteria']` giờ bao gồm mọi covariance. Consumer cần giả định bảng full-only nên lọc covariance tường minh. Các số diagnostic mới không được publish thành `outputs/numbers.json` official.

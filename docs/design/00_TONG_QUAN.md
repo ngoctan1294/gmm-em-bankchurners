@@ -80,7 +80,7 @@ Mỗi bước là một package trong `src/`, tổ chức như component fronten
 | `TEST_SIZE`, `SEED`, `STRATIFY` | `0.2`, `42`, `False` | B1 |
 | `K_RANGE`, `COV_TYPES` | `range(1, 9)`, 4 kiểu | B2 |
 | `K_CHOSEN`, `COV_CHOSEN` | `4`, `"full"` | B3 |
-| `N_INIT`, `FAST_N_INIT` | `50`, `10` | mọi lần fit GMM |
+| `N_INIT`, `FAST_N_INIT` | `20`, `20` (FAST là alias) | mọi mode fit GMM; không chạy đối chứng n_init khác |
 | `INIT_PARAMS`, `REG_COVAR`, `TOL`, `MAX_ITER` | `"kmeans"`, `1e-5`, `1e-3`, `300` | mọi lần fit GMM |
 | `CV_FOLDS` | `5` | B2 |
 | `BORDER_THRESHOLD` | `0.8` | B2, B4 |
@@ -131,18 +131,21 @@ Khóa dạng `<bước>.<nhóm>.<tên>`, chữ thường, không dấu. Ví dụ
 
 ---
 
-## 7. Kết quả kỳ vọng tổng hợp (để tự kiểm khi code xong)
+## 7. Kết quả B1/B2 diagnostic (18/12/2026)
 
-Cấu hình: chia 80/20 không stratify, `seed=42`, `n_init=50`, `reg_covar=1e-5`.
+Lượt chạy dùng split 80/20 không stratify, `seed=42`, `n_init=20`, `reg_covar=1e-5`. Đây là kết quả diagnostic của B1/B2; xem `outputs/.staging/combined_20261218_232912/diagnostic/` và `UPDATE_SUMMARY.md`. Không dùng run này làm output official cho slide.
 
 | Đại lượng | Giá trị |
 |---|---|
+| Dataset | 10.127 dòng × 21 cột |
 | Train / Test | 8.101 / 2.026 |
-| Pearson r / Spearman ρ (Train) | 0,8077 / 0,8797 |
-| Skew Amt (Train) | 2,05 |
-| BIC full k=4 / k=8 | 19.956,9 / 19.266,0 |
-| ICL full k=4 | 20.301,0 |
-| Mỗi tiêu chí chọn k | BIC 8 · AIC 8 · CV 8 · 1-SE 6 · ICL 4 · Uncertainty 4 · Silhouette 3 |
-| Train LL / Test LL (k=4) | −1,2190 / −1,2383 |
-| Silhouette Test GMM / K-Means | 0,545 / 0,494 |
-| Churn Test 4 cụm | 244/778 · 25/942 · 58/164 · 0/142 |
+| Pearson r / Spearman ρ (Train) | 0,807723 / 0,879745 |
+| Adjusted skew Amt (Train) | 2,047951 |
+| BIC nhỏ nhất | K=8/full · 19.266,049948 |
+| AIC nhỏ nhất | K=8/full · 18.937,062037 |
+| ICL-MAP nhỏ nhất | K=4/full · 20.301,116674 |
+| CV mean LL lớn nhất | K=10/full · −1,170142989 |
+| Mean uncertainty nhỏ nhất (K≥2) | K=2/spherical · 0,000120464 |
+| Grid / CV | 40/40 candidates và 200/200 folds hợp lệ; không warning |
+
+Test LL, Silhouette Test và phân bố churn theo cụm không được tính trong lượt này; Test không được mở để chọn mô hình.
