@@ -96,6 +96,15 @@ def run(ctx, store):
         "eda": str(figures.plot_eda(X_train)),
         "preprocessing": str(figures.plot_scalers(X_train, comparison["transformed"])),
     }
+    kde_peaks_summary = None
+    if ctx.get("include_preprocessing_diagnostics", False):
+        figure_paths.update({
+            "before_after_equal_scale": str(figures.plot_before_after_equal_scale(X_train, Z_train)),
+            "before_after_distributions": str(figures.plot_before_after_distributions(X_train, Z_train)),
+            "kde_peaks_raw": str(figures.plot_kde_peaks(X_train, standardized=False)),
+            "kde_peaks_standardized": str(figures.plot_kde_peaks(Z_train, standardized=True)),
+        })
+        kde_peaks_summary = figures.summarize_kde_peaks(X_train, Z_train)
     checkpoint_paths = None
     if chosen_method == "standard":
         checkpoint_paths = checkpoint.save_train_checkpoint(
@@ -106,6 +115,15 @@ def run(ctx, store):
              "train_indices_sha256": hashlib.sha256(np.asarray(idx_train, dtype="<i8").tobytes()).hexdigest()},
         )
 
+    b1_artifacts = {
+        "tables": table_paths,
+        "figures": figure_paths,
+        "checkpoint": ({key: str(value) for key, value in checkpoint_paths.items()}
+                       if checkpoint_paths else None),
+    }
+    if kde_peaks_summary is not None:
+        b1_artifacts["kde_peaks_summary"] = kde_peaks_summary
+
     updated = dict(ctx)
     updated.update({
         "df": df, "idx_train": idx_train, "idx_test": idx_test,
@@ -114,10 +132,6 @@ def run(ctx, store):
         "eda": {"correlation": correlations, "skewness": skewness_table,
                 "interpretation": interpretation},
         "preprocessing_contrast": comparison,
-        "b1_artifacts": {
-            "tables": table_paths, "figures": figure_paths,
-            "checkpoint": ({key: str(value) for key, value in checkpoint_paths.items()}
-                           if checkpoint_paths else None),
-        },
+        "b1_artifacts": b1_artifacts,
     })
     return updated

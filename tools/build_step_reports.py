@@ -1,8 +1,10 @@
-"""Build provenance-aware Step 1/2 HTML reports from one completed run directory."""
+"""Build self-contained provenance-aware Step 1/2/3 HTML reports and ZIP bundle from a run directory."""
 
+import base64
 import html
 import inspect
 import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +12,7 @@ import pandas as pd
 
 import config
 from src.shared.numbers import NumberStore
-from src.step1_preprocessing import eda, load, pipeline as b1_pipeline, scale
+from src.step1_preprocessing import load, pipeline as b1_pipeline, scale
 from src.step2_model_selection import criteria, grid, pick_k
 
 
@@ -45,10 +47,20 @@ def _source(functions):
     return "\n\n".join(inspect.getsource(function) for function in functions)
 
 
-def _image(path, caption):
+def _image(path, caption, *, embed=True):
+    """Nhúng ảnh dưới dạng base64 data URI (tự chứa hoàn toàn) hoặc đường dẫn tương đối."""
     path = Path(path)
-    relative = path.relative_to(config.output_paths().root).as_posix()
-    return f'<figure><img src="{html.escape(relative)}" alt="{html.escape(caption)}"><figcaption>{html.escape(caption)}</figcaption></figure>'
+    if not path.is_file():
+        return ""
+    if embed:
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        src = f"data:image/png;base64,{encoded}"
+    else:
+        src = html.escape(path.relative_to(config.output_paths().root).as_posix())
+    return (
+        f'<figure><img src="{src}" alt="{html.escape(caption)}">'
+        f'<figcaption>{html.escape(caption)}</figcaption></figure>'
+    )
 
 
 def _write(path, title, body):
@@ -59,8 +71,8 @@ def _write(path, title, body):
     Path(path).write_text(page, encoding="utf-8")
 
 
-def build_step1(root, ctx, metadata):
-    """Build B1 report and a NumberStore projection from current B1 artifacts."""
+def build_step1(root, ctx, metadata, *, embed_images=True):
+    """Build self-contained B1 HTML report and NumberStore projection from current B1 artifacts."""
     root = Path(root)
     tables = root / "tables"
     figures = root / "figures"
@@ -101,39 +113,57 @@ def build_step1(root, ctx, metadata):
         ("MinMaxScaler", "(x − min_train) / (max_train − min_train)", "Train vào [0,1]; Test có thể ra ngoài khoảng"),
         ("RobustScaler", "(x − median_train) / IQR_train", "Ít nhạy với cực trị ở bước ước lượng vị trí/độ rộng; không loại outlier"),
     ], columns=["Phép biến đổi", "Công thức", "Ý nghĩa / giới hạn"])
+
+    extra_figs = []
+    for fname, cap in (
+        ("s22_before_after_equal_scale.png", "Trước & Sau Z-score với cùng tỉ lệ hai trục (aspect='equal')."),
+        ("s22_before_after_distributions.png", "Phân phối histogram Freedman–Diaconis và scatter Trước & Sau StandardScaler."),
+        ("s21_kde_peaks_raw.png", "Mật độ biên KDE Scott × 1 và peak prominence 5% (đơn vị gốc; chỉ quan sát ở B1, không quyết định K)."),
+        ("s22_kde_peaks_standardized.png", "Mật độ biên KDE Scott × 1 và peak prominence 5% (sau Z-score; bảo toàn số peak và hình thái)."),
+    ):
+        fig_path = figures / fname
+        if fig_path.is_file():
+            extra_figs.append(_image(fig_path, cap, embed=embed_images))
+
     body = [
         "<h1>Step 1 · Data Preprocessing &amp; EDA</h1>",
-        f"<p class='lead'>Run <code>{html.escape(metadata['run_id'])}</code> · mode diagnostic · dữ liệu BankChurners · mọi kết quả dưới đây được tạo từ lượt chạy hiện tại.</p>",
+        f"<p class='lead'>Run <code>{html.escape(metadata['run_id'])}</code> · mode diagnostic · dữ liệu BankChurners · báo cáo HTML tự chứa từ lượt chạy hiện tại.</p>",
         "<div class='note'><b>Data contract:</b> X gồm Total_Trans_Ct và Total_Trans_Amt theo thứ tự config. Attrition_Flag và Credit_Limit giữ riêng để hậu kiểm; không vào ma trận feature. Không drop dòng hoặc outlier.</div>",
         "<h2>Tóm tắt kiểm tra và split</h2>", _table(summary, decimals=6),
         "<h2>Schema dữ liệu</h2>", _table(schema),
-        "<h2>EDA trên X_train ở đơn vị gốc</h2>", _image(figures / "s21_eda.png", "Histogram từng feature và scatter trên Train, ở đơn vị gốc."),
+        "<h2>EDA trên X_train ở đơn vị gốc</h2>",
+        _image(figures / "s21_eda.png", "Histogram Freedman–Diaconis từng feature và scatter trên Train, ở đơn vị gốc.", embed=embed_images),
         "<h3>Thống kê mô tả</h3>", _table(eda_table),
         "<h3>Pearson và Spearman</h3>", _table(correlations),
         f"<p class='note'>{html.escape(str(interpretation))}</p>",
         "<h3>Skewness</h3><p>Adjusted Fisher–Pearson skewness dùng scipy.stats.skew(bias=False). Dấu dương biểu thị đuôi phải dài hơn; thống kê này chỉ mô tả bất đối xứng phân phối.</p>",
         "<h2>So sánh thang đo</h2>", _table(methods),
-        _image(figures / "s22_preprocessing.png", "Cùng các quan sát Train trong Raw và ba hệ tọa độ sau preprocessing; mỗi panel có trục riêng."),
+        _image(figures / "s22_preprocessing.png", "Cùng các quan sát Train trong Raw và ba hệ tọa độ sau preprocessing; mỗi panel dùng hệ trục riêng.", embed=embed_images),
         _table(scaler_stats),
-        "<p>StandardScaler được giữ làm scaler đã duyệt. Nó giúp khoảng cách Euclid không bị feature có đơn vị lớn hơn lấn át; không làm dữ liệu thành Gaussian. GMM covariance full không đòi hỏi chuẩn hóa. BIC/AIC/log-likelihood giữa các hệ đo khác nhau không được so trực tiếp.</p>",
+        "<p>StandardScaler được giữ làm scaler đã duyệt. Nó giúp khoảng cách Euclid không bị feature có đơn vị lớn hơn lấn át; không làm dữ liệu thành Gaussian. BIC/AIC/log-likelihood giữa các hệ đo khác nhau không được so trực tiếp nếu chưa hiệu chỉnh Jacobian.</p>",
+    ]
+    if extra_figs:
+        body.extend(["<h2>Trực quan hóa Trước/Sau StandardScaler &amp; Mật độ biên KDE</h2>", *extra_figs])
+    body.extend([
         "<h2>Sanity check và output chuyển sang Step 2</h2>",
         "<p>Pipeline kiểm tra shape/dtype, thứ tự cột, finite, alignment giữa X/churn/Credit_Limit, split disjoint/coverage/reproducibility. Assertion chỉ bảo vệ contract dữ liệu trước khi fit mô hình.</p>",
         f"<p>Checkpoint Train: <code>{html.escape(str(Path(ctx['b1_artifacts']['checkpoint']['train']).relative_to(root)))}</code>. B2 nhận X_train và Z_train; Test chỉ transform bằng StandardScaler đã fit Train.</p>",
         "<h2>Source code thực thi</h2>", f"<pre><code>{html.escape(_source([load.audit_data, b1_pipeline._sanity_checks, scale.standardize]))}</code></pre>",
-        f"<p class='small'>Dataset SHA-256: <code>{html.escape(metadata['dataset']['sha256'])}</code>. Split seed: {config.SEED}; package versions và snapshot đầy đủ trong <a href='run_metadata.json'>run_metadata.json</a>. Số đầy đủ precision nằm ở CSV/JSON; bảng HTML được format kiểu Việt.</p>",
-    ]
-    _write(root / "report_step1.html", "Step 1 · Data Preprocessing & EDA", "\n".join(map(str, body)))
+        f"<p class='small'>Dataset SHA-256: <code>{html.escape(metadata['dataset']['sha256'])}</code>. Split seed: {config.SEED}; package versions và snapshot đầy đủ trong <a href='run_metadata.json'>run_metadata.json</a>.</p>",
+    ])
+    out_path = root / "report_step1.html"
+    _write(out_path, "Step 1 · Data Preprocessing & EDA", "\n".join(map(str, body)))
+    return out_path
 
 
-def build_step2(root, ctx, metadata):
-    """Build B2 HTML with all 40 candidate rows and the actual five-fold CV."""
+def build_step2(root, ctx, metadata, *, embed_images=True):
+    """Build self-contained B2 HTML with all 40 candidate rows and 5-fold CV."""
     root = Path(root)
     tables, figures = root / "tables", root / "figures"
     grid_table = pd.read_csv(tables / "grid_bic.csv")
     criteria_table = pd.read_csv(tables / "criteria_table.csv")
     cv_folds = pd.read_csv(tables / "cv_folds.csv")
     winners = pd.read_csv(tables / "criteria_winners.csv")
-    summary = pd.read_csv(tables / "model_selection_summary.csv")
     number_store = NumberStore(official=False)
     for _, row in criteria_table.iterrows():
         key_prefix = f"b2.{row['covariance_type']}.k{int(row['K'])}"
@@ -150,8 +180,6 @@ def build_step2(root, ctx, metadata):
     number_store.save(root / "step2_numbers.json")
 
     proposal = ctx["k_choice"]["proposal"]
-    approved = {"K": config.K_CHOSEN, "covariance": config.COV_CHOSEN,
-                "status": "approved in config before this run"}
     state = pd.DataFrame([
         ("K đã duyệt trong config", config.K_CHOSEN, "Giữ nguyên quyết định trước run"),
         ("Covariance đã duyệt", config.COV_CHOSEN, "Giữ nguyên quyết định trước run"),
@@ -184,52 +212,123 @@ def build_step2(root, ctx, metadata):
         ("Border ratio", "Tỷ lệ vùng biên", f"mean(maxₖ γᵢₖ < {config.BORDER_THRESHOLD})", "tỷ lệ; nhỏ hơn nghĩa là ít điểm biên hơn"),
         ("Min cluster size", "Kích thước cụm MAP nhỏ nhất", "min(counts, minlength=K), có tính cụm rỗng", "mẫu; lớn hơn tránh cụm rất nhỏ"),
     ], columns=["Cột", "Tên đầy đủ", "Công thức/cách tính", "Đơn vị / chiều tốt hơn / giới hạn"])
-    winners_display = winners.copy()
+
     body = [
         "<h1>Step 2 · GMM Model Selection</h1>",
-        f"<p class='lead'>Run <code>{html.escape(metadata['run_id'])}</code> · mode diagnostic · chỉ dùng Train; toàn bộ giá trị sinh từ lượt chạy hiện tại.</p>",
-        "<div class='note'><b>Approved config:</b> K=4 / full đã được duyệt trước run và vẫn giữ nguyên. Proposal hiện tại ở bảng dưới là kết quả mới cần review, không phải quyết định đã duyệt.</div>",
+        f"<p class='lead'>Run <code>{html.escape(metadata['run_id'])}</code> · mode diagnostic · chỉ dùng Train; báo cáo HTML tự chứa.</p>",
+        f"<div class='note'><b>Approved config:</b> K={config.K_CHOSEN} / {config.COV_CHOSEN} đã được duyệt trước run và vẫn giữ nguyên. Proposal hiện tại là kết quả mới cần review, không tự ghi đè config.</div>",
         "<h2>Phạm vi và trạng thái</h2>", _table(state),
-        "<h2>Ứng viên tốt nhất theo từng tiêu chí</h2>", _table(winners_display),
-        f"<p>Proposal từ run: <b>{html.escape(str(proposal))}</b>. Các metric được xem riêng, không cộng trọng số. Trade-off được mô tả từ bảng ứng viên; không dùng Test, churn, Silhouette hoặc quy tắc 1-SE.</p>",
-        "<h2>Grid BIC/AIC · 40 candidates</h2>", _image(figures / "s24_bic_grid.png", "BIC theo K cho từng covariance; đánh dấu minimum quan sát trong grid."),
+        "<h2>Ứng viên tốt nhất theo từng tiêu chí</h2>", _table(winners),
+        f"<p>Proposal từ run: <b>{html.escape(str(proposal))}</b>. Các metric được xem riêng, không cộng trọng số; không dùng Test, churn, Silhouette hoặc quy tắc 1-SE.</p>",
+        "<h2>Grid BIC/AIC · 40 candidates</h2>",
+        _image(figures / "s24_bic_grid.png", "BIC theo K cho từng covariance; đánh dấu minimum quan sát trong grid.", embed=embed_images),
         _table(grid_table),
         "<h2>Bảng tiêu chí hợp nhất</h2>", _table(criteria_table, requested_columns, decimals=8),
         "<h3>Chú giải cột</h3>", _table(glossary),
-        "<div class='grid'>" + _image(figures / "s24_delta_bic.png", "ΔBIC(K)=BIC(K−1)−BIC(K), so riêng trong từng covariance.")
-        + _image(figures / "s17_bic_vs_icl.png", "BIC và ICL-MAP, mỗi covariance là đường riêng; dấu sao là minimum thực tế.") + "</div>",
-        "<div class='grid'>" + _image(figures / "sB4_selection_metrics.png", "AIC, CV mean log-likelihood ± sample SD giữa fold và mean uncertainty trên toàn lưới.")
-        + _image(figures / "s18_cov_types.png", "Schematic covariance geometry; không phải fit trên dữ liệu BankChurners.") + "</div>",
-        "<h2>Cross-validation</h2><p>KFold(n_splits=5, shuffle=True, random_state=42) chỉ trên Train. Cùng fold indices cho 40 candidates. Scaler fit riêng trên fold-train, transform validation. Validation score là GaussianMixture.score, mean log-likelihood mỗi mẫu. SD là độ phân tán giữa folds (ddof=1), không phải SE.</p>",
+        "<div class='grid'>"
+        + _image(figures / "s24_delta_bic.png", "ΔBIC(K)=BIC(K−1)−BIC(K), so riêng trong từng covariance.", embed=embed_images)
+        + _image(figures / "s17_bic_vs_icl.png", "BIC và ICL-MAP, hai panel thang riêng; dấu sao là minimum thực tế.", embed=embed_images)
+        + "</div>",
+        "<div class='grid'>"
+        + _image(figures / "sB4_selection_metrics.png", "AIC, CV mean log-likelihood ± sample SD (ddof=1) và mean uncertainty (K ≥ 2).", embed=embed_images)
+        + _image(figures / "s18_cov_types.png", "Schematic covariance geometry; không phải fit trên dữ liệu BankChurners.", embed=embed_images)
+        + "</div>",
+        "<h2>Cross-validation</h2><p>KFold(n_splits=5, shuffle=True, random_state=42) chỉ trên Train. Cùng fold indices cho 40 candidates. Scaler fit riêng trên fold-train, transform validation. SD là sample SD giữa folds (ddof=1), không phải SE.</p>",
         _table(cv_folds, ["K", "covariance_type", "fold", "n_train", "n_validation", "mean_log_likelihood", "converged", "n_iter", "valid", "warnings", "reason"], decimals=10),
-        "<p>Không so likelihood/BIC giữa các cách scaling khác nhau. Grid dùng StandardScaler đã duyệt; CV fit lại scaler theo từng fold. Ứng viên không hội tụ hoặc fold lỗi giữ trạng thái, không được xếp như candidate hợp lệ.</p>",
-        "<h2>Code cốt lõi trích từ source</h2>", f"<pre><code>{html.escape(_source([grid.count_params, criteria.cv_loglik, criteria.assignment_certainty, pick_k.pick_k]))}</code></pre>",
-        f"<p class='small'>Config snapshot, dataset hash, package versions, convergence/warnings và runtime nằm trong <a href='run_metadata.json'>run_metadata.json</a>. Bảng CSV/JSON giữ precision đầy đủ; report định dạng số kiểu Việt.</p>",
+        "<h2>Code cốt lõi trích từ source</h2>",
+        f"<pre><code>{html.escape(_source([grid.count_params, criteria.cv_loglik, criteria.assignment_certainty, pick_k.pick_k]))}</code></pre>",
+        "<p class='small'>Config snapshot, dataset hash, package versions và runtime nằm trong <a href='run_metadata.json'>run_metadata.json</a>.</p>",
     ]
-    fitted_k_grid = figures / "s24_fitted_gmm_k_grid_full.png"
-    fitted_covariance = figures / f"s18_fitted_covariance_k{config.K_CHOSEN}.png"
-    if fitted_k_grid.is_file() or fitted_covariance.is_file():
-        fitted_images = []
-        if fitted_k_grid.is_file():
-            fitted_images.append(_image(
-                fitted_k_grid,
-                "GMM covariance full fitted trên Train qua K; minh họa trực quan, không tự chọn K.",
-            ))
-        if fitted_covariance.is_file():
-            fitted_images.append(_image(
-                fitted_covariance,
-                f"Các covariance fitted trên cùng Train tại K={config.K_CHOSEN}; ellipse 2σ không phải biên phân lớp.",
-            ))
-        body.extend(["<h2>Fitted GMM · hình minh họa trên Train</h2>",
-                     "<div class='grid'>" + "".join(fitted_images) + "</div>"])
-    _write(root / "report_step2.html", "Step 2 · GMM Model Selection", "\n".join(map(str, body)))
+    fitted_specs = (
+        ("s24_fitted_gmm_k_grid_full.png", "GMM covariance full fitted trên Train qua K (Standardized Space, aspect=equal)."),
+        ("s24_fitted_gmm_k_grid_full_original.png", "GMM covariance full fitted trên Train qua K (Original Space, S @ cov @ S, ellipse 2σ tham số)."),
+        (f"s18_fitted_covariance_k{config.K_CHOSEN}.png", f"Các covariance fitted trên cùng Train tại K={config.K_CHOSEN} (Standardized Space, aspect=equal)."),
+        (f"s18_fitted_covariance_k{config.K_CHOSEN}_original.png", f"Các covariance fitted trên cùng Train tại K={config.K_CHOSEN} (Original Space, ellipse 2σ tham số)."),
+    )
+    fitted_images = [
+        _image(figures / fname, cap, embed=embed_images)
+        for fname, cap in fitted_specs
+        if (figures / fname).is_file()
+    ]
+    if fitted_images:
+        body.extend(["<h2>Fitted GMM · hình minh họa trên Train (tái dùng cache)</h2>", *fitted_images])
+    out_path = root / "report_step2.html"
+    _write(out_path, "Step 2 · GMM Model Selection", "\n".join(map(str, body)))
+    return out_path
+
+
+def build_step3(root, ctx, metadata, *, embed_images=True):
+    """Build self-contained B3 HTML report (4 degeneracy checks, tol sensitivity, trace & NumPy K=2)."""
+    root = Path(root)
+    tables, figures = root / "tables", root / "figures"
+    summary = ctx["diagnostics"]["summary"]
+    trace = ctx["diagnostics"]["trace"]
+    tol_df = pd.read_csv(tables / "tol_sensitivity.csv")
+    em_k2_ll = pd.read_csv(tables / "em_k2_ll_history.csv")
+    em_k2_final = pd.read_csv(tables / "em_k2_final_parameters.csv")
+
+    summary_df = pd.DataFrame([
+        ("Số mẫu Train", summary["n_samples"]),
+        ("K / Covariance", f"{summary['k']} / {summary['covariance_type']}"),
+        ("N_INIT / Seed / Init", f"{summary['n_init']} / {summary['seed']} / {summary['init_params']}"),
+        ("Converged / n_iter", f"{summary['converged']} / {summary['n_iter']} (max={summary['max_iter']})"),
+        ("Actual mean LL (model.score)", summary["actual_mean_ll"]),
+        ("sklearn lower_bound_ (tách riêng)", summary["lower_bound"]),
+        ("Min weight / Weight sum", f"{summary['minimum_weight']:.6f} / {summary['weight_sum']:.10f}"),
+        ("Min eigenvalue (SPD)", min(summary["minimum_eigenvalue_by_component"])),
+        ("Min MAP cluster size", summary["minimum_map_cluster_size"]),
+        ("Winning restart ID", f"{trace['restart_id']} (verified={trace['winning_restart_verified']})"),
+        ("Warnings", "; ".join(ctx["diagnostics"]["warnings"]) or "None"),
+    ], columns=["Hạng mục chẩn đoán B3", "Giá trị"])
+
+    body = [
+        "<h1>Step 3 · GMM–EM Training, Degeneracy Diagnostics &amp; Trace</h1>",
+        f"<p class='lead'>Run <code>{html.escape(metadata['run_id'])}</code> · mode diagnostic · Train-only · báo cáo HTML tự chứa.</p>",
+        "<div class='note'><b>Kỷ luật B3:</b> Không chạm tập Test, Attrition_Flag hay Credit_Limit; giữ N_INIT=20; tách bạch actual_mean_ll với sklearn lower_bound_; minh họa NumPy K=2 tách khỏi mô hình chính K=4.</div>",
+        "<h2>Tổng hợp chẩn đoán mô hình chốt &amp; 4 tiêu chí chống suy biến</h2>",
+        _table(summary_df, decimals=6),
+        "<h2>Đối chứng độ nhạy tol (1e-3 vs 1e-6)</h2>",
+        _table(tol_df, decimals=8),
+        "<h2>Winning-Restart Trajectory (scikit-learn 1.10.0)</h2>",
+        _image(figures / "s14_em_snapshots.png", "Snapshots Init/mốc EM/Final trên cùng trục và cùng 10 mẫu Train cố định.", embed=embed_images),
+        "<div class='grid'>"
+        + _image(figures / "s14_em_mean_trajectory.png", "Đường đi tâm thành phần từ Init đến Final theo thứ tự hiển thị cuối.", embed=embed_images)
+        + _image(figures / "s14_em_ll_curve.png", "Actual mean LL (model.score) tách riêng khỏi sklearn lower_bound_.", embed=embed_images)
+        + "</div>",
+        "<h2>Biểu đồ phân cụm cuối trên Train</h2>",
+        _image(figures / "s25_final_clusters.png", "Phân cụm cuối trên toàn Z_train (aspect='equal', ellipse 2σ, nhãn C1..CK theo order).", embed=embed_images),
+        "<h2>Minh họa NumPy EM (K = 2) độc lập</h2>",
+        _table(em_k2_ll, decimals=6),
+        _table(em_k2_final, decimals=6),
+    ]
+    out_path = root / "report_step3.html"
+    _write(out_path, "Step 3 · GMM–EM Training & Diagnostics", "\n".join(map(str, body)))
+    return out_path
+
+
+def bundle_outputs_zip(root, *, zip_name="gmm_em_artifacts_bundle.zip"):
+    """Nén toàn bộ CSV, JSON, PNG và HTML trong thư mục output của run thành một tệp .zip."""
+    root = Path(root)
+    zip_path = root / zip_name
+    allowed_suffixes = {".csv", ".json", ".png", ".html"}
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and path != zip_path and path.suffix.lower() in allowed_suffixes:
+                archive.write(path, arcname=path.relative_to(root).as_posix())
+    return zip_path
 
 
 def build(root, ctx, metadata):
-    """Generate both Step-specific reports from one run's outputs."""
+    """Generate self-contained Step-specific HTML reports from one run's outputs."""
     root = Path(root)
-    build_step1(root, ctx, metadata)
-    build_step2(root, ctx, metadata)
+    reports = []
+    if (root / "tables" / "data_quality.csv").is_file() and "b1_artifacts" in ctx:
+        reports.append(build_step1(root, ctx, metadata))
+    if (root / "tables" / "criteria_table.csv").is_file() and "b2_artifacts" in ctx:
+        reports.append(build_step2(root, ctx, metadata))
+    if (root / "tables" / "tol_sensitivity.csv").is_file() and "b3_artifacts" in ctx and "diagnostics" in ctx:
+        reports.append(build_step3(root, ctx, metadata))
+    return reports
 
 
 if __name__ == "__main__":

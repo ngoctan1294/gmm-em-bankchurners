@@ -60,7 +60,13 @@ def plot_em_snapshots(trace_result):
         ax.set_title(f"{label} · mean LL={float(snapshot['mean_ll']):.6g}")
     for ax in axes[len(selected):]:
         ax.set_visible(False)
-    fig.suptitle("Winning restart sklearn · snapshot cùng trục và cùng 10 mẫu Train")
+    fig.suptitle("Winning restart sklearn · snapshot cùng trục và cùng 10 mẫu Train",
+                 fontsize=13.5, fontweight="bold")
+    fig.text(
+        0.5, -0.015,
+        "Mọi panel dùng chung giới hạn trục (aspect='equal') và cùng 10 mẫu cố định. Ellipse 2σ mô tả hiệp phương sai tại mốc, không phải biên phân lớp.",
+        ha="center", fontsize=9, color=style.INK_2,
+    )
     panel_path = str(style.save_fig(fig, 14, "em_snapshots"))
 
     # STEP 4: Vẽ mean path theo component identity gốc, màu lấy theo thứ tự cuối.
@@ -69,6 +75,11 @@ def plot_em_snapshots(trace_result):
     _draw_mean_trajectory(ax, snapshots, display_order, colors, markers)
     _set_axes(ax, limits)
     ax.set_title("Đường đi tâm theo iteration · winning restart sklearn")
+    fig.text(
+        0.5, -0.015,
+        "Mũi tên nối tâm thành phần qua từng M-step thực từ Init đến Final; màu và nhãn C1..CK theo thứ tự cuối (order).",
+        ha="center", fontsize=8.5, color=style.INK_2,
+    )
     trajectory_path = str(style.save_fig(fig, 14, "em_mean_trajectory"))
     return {
         "panel": panel_path,
@@ -125,6 +136,11 @@ def plot_ll_curve(trace_result):
     ax.set(title="Likelihood theo iteration · winning restart sklearn",
            xlabel="Iteration (Init = 0; mỗi vòng là một M-step)", ylabel="Log-likelihood trung bình")
     ax.legend()
+    fig.text(
+        0.5, -0.02,
+        "Actual mean LL (model.score trên toàn Z_train) được tách riêng khỏi sklearn lower_bound_ (đo tại E-step trước M-step kế).",
+        ha="center", fontsize=8.5, color=style.INK_2,
+    )
     return str(style.save_fig(fig, 14, "em_ll_curve"))
 
 
@@ -163,34 +179,50 @@ def plot_clusters(model, Z_train):
 
     # STEP 2: Mọi điểm Train dùng nhãn MAP thật; màu/marker map qua thứ tự mean feature 1.
     style.setup()
-    fig, ax = plt.subplots(figsize=(9, 7), constrained_layout=True)
-    for component in range(model.n_components):
+    fig, ax = plt.subplots(figsize=(9, 7.2), constrained_layout=True)
+    for rank, component in enumerate(order):
+        component = int(component)
         mask = labels == component
-        rank = display_rank[component]
         color, marker = colors[rank], markers[rank]
         display_label = rank + 1
-        ax.scatter(observations[mask, 0], observations[mask, 1], s=8, alpha=0.38,
-                   color=color, marker=marker, label=f"Cụm {display_label} · n={int(mask.sum())}")
+        ax.scatter(observations[mask, 0], observations[mask, 1], s=8, alpha=0.35,
+                   color=color, marker=marker, linewidths=0, rasterized=True, zorder=1,
+                   label=f"C{display_label} · n={int(mask.sum()):,}")
 
-    # STEP 3: Elip 2σ theo eigenvectors/eigenvalues và tâm giữ component mapping nhất quán.
+    # STEP 3: Elip 2σ tham số theo eigenvectors/eigenvalues, tâm X và nhãn trực tiếp C1..CK.
     covariances = _full_covariances(model)
-    for component in range(model.n_components):
-        rank = display_rank[component]
+    for rank, component in enumerate(order):
+        component = int(component)
         color = colors[rank]
-        style.draw_ellipse(ax, model.means_[component], covariances[component], color,
-                           n_std=ELLIPSE_N_STD)
-        ax.scatter(*model.means_[component], marker="X", s=105, color=color,
-                   edgecolor="white", linewidth=0.8, zorder=5,
-                   label=f"Tâm Cụm {rank + 1}")
+        mean = model.means_[component]
+        style.draw_ellipse_parametric(ax, mean, covariances[component], color,
+                                      n_std=ELLIPSE_N_STD, lw=1.8, alpha_fill=0.09)
+        ax.scatter(*mean, marker="X", s=105, color=color,
+                   edgecolor="white", linewidth=0.9, zorder=5,
+                   label=f"Tâm C{rank + 1}")
+        ax.annotate(
+            f"C{rank + 1}", mean, xytext=(6, 6), textcoords="offset points",
+            fontsize=9.5, fontweight="bold", color=style.INK,
+            bbox={"boxstyle": "round,pad=0.18", "facecolor": "white", "alpha": 0.88,
+                  "edgecolor": color, "linewidth": 0.8},
+            zorder=6,
+        )
 
-    # STEP 4: Trục ghi rõ hai feature chuẩn hóa; mức contour ghi trên hình và legend.
-    feature_labels = [config.FEATURES[index] for index in range(2)]
-    ax.set(title=f"Phân cụm cuối trên Train · K={model.n_components}, covariance={model.covariance_type}, N={len(observations)}",
-           xlabel=f"{feature_labels[0]} (đã chuẩn hóa)",
-           ylabel=f"{feature_labels[1]} (đã chuẩn hóa)")
-    ax.text(0.01, 0.01, "Ellipse = 2σ; contour không biểu thị 95% xác suất",
-            transform=ax.transAxes, fontsize=9, color=style.INK_2)
-    ax.legend(ncol=2, fontsize=8)
+    # STEP 4: Trục cùng tỉ lệ (aspect='equal') ghi rõ hai feature chuẩn hóa và giới hạn diễn giải.
+    feature_labels = [style.FEATURE_LABELS.get(config.FEATURES[index], config.FEATURES[index]) for index in range(2)]
+    ax.set(
+        title=f"Phân cụm cuối trên Train · K={model.n_components}, covariance={model.covariance_type}, N={len(observations):,}",
+        xlabel=f"{feature_labels[0]} (đã chuẩn hóa)",
+        ylabel=f"{feature_labels[1]} (đã chuẩn hóa)",
+    )
+    ax.set_aspect("equal", adjustable="box")
+    ax.legend(ncol=2, fontsize=8.5, loc="upper left")
+    fig.text(
+        0.5, -0.02,
+        "Điểm: nhãn MAP trên toàn Z_train · X: tâm cụm · Ellipse = 2σ covariance (không phải biên phân lớp hay 95% xác suất). "
+        "Nhãn C1..CK sắp theo mean Total_Trans_Amt tăng dần (không mutate model).",
+        ha="center", fontsize=8.5, color=style.INK_2,
+    )
     return str(style.save_fig(fig, 25, "final_clusters"))
 
 
@@ -283,11 +315,18 @@ def _draw_snapshot(ax, snapshot, sample_xy, display_order, colors, markers, cova
     for component in range(len(display_order)):
         rank = rank_by_component[component]
         color = colors[rank]
-        style.draw_ellipse(ax, snapshot["means"][component], covariances[component], color,
-                           n_std=ELLIPSE_N_STD, lw=1.5, alpha_fill=0.08)
-        ax.scatter(*snapshot["means"][component], marker="X", s=75, color=color,
+        mean = snapshot["means"][component]
+        style.draw_ellipse_parametric(ax, mean, covariances[component], color,
+                                      n_std=ELLIPSE_N_STD, lw=1.5, alpha_fill=0.08)
+        ax.scatter(*mean, marker="X", s=75, color=color,
                    edgecolor="white", linewidth=0.7, zorder=5,
-                   label=f"Tâm cụm cuối {rank + 1}")
+                   label=f"Tâm C{rank + 1}")
+        ax.annotate(
+            f"C{rank + 1}", mean, xytext=(4, 4), textcoords="offset points",
+            fontsize=8, fontweight="bold", color=style.INK,
+            bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "alpha": 0.85, "edgecolor": "none"},
+            zorder=6,
+        )
 
     # STEP 2: Mẫu được tô theo MAP thật; alpha và nhãn số biểu diễn posterior max thật.
     gamma = np.asarray(snapshot["sample_gamma"], dtype=np.float64)
@@ -327,8 +366,10 @@ def _set_axes(ax, limits):
     # STEP 1: Trục x/y dùng chung để khác biệt hình học không do autoscale.
     ax.set_xlim(float(limits[0, 0]), float(limits[0, 1]))
     ax.set_ylim(float(limits[1, 0]), float(limits[1, 1]))
-    ax.set_xlabel(f"{config.FEATURES[0]} (đã chuẩn hóa)")
-    ax.set_ylabel(f"{config.FEATURES[1]} (đã chuẩn hóa)")
+    ct_label = style.FEATURE_LABELS.get(config.FEATURES[0], config.FEATURES[0])
+    amt_label = style.FEATURE_LABELS.get(config.FEATURES[1], config.FEATURES[1])
+    ax.set_xlabel(f"{ct_label} (đã chuẩn hóa)")
+    ax.set_ylabel(f"{amt_label} (đã chuẩn hóa)")
     ax.set_aspect("equal", adjustable="box")
 
 

@@ -38,7 +38,7 @@ B1 không chạy GMM/K-Means/ARI để chọn scaler. Chỉ StandardScaler đã 
 2. B2 `pipeline.run(ctx, store)` fit grid K×covariance một lần, reuse cache trong criteria/pick_k/figures. CV dùng cùng folds cho mọi candidate và fit scaler riêng trên từng fold-train.
 3. Hình fitted GMM chỉ được tạo nếu notebook đặt `include_fitted_visualizations=True`. Hàm vẽ dùng Z_train và cache đã fit; không refit.
 4. Pipeline giữ proposal `pending_review` và quyết định đã duyệt trong config riêng. Chart không sửa config, không mở Test và không dùng churn/Credit_Limit.
-5. Notebook Colab source-driven là `notebooks/GMM_EM_Colab_Updated.ipynb`; notebook không nhúng bản sao thuật toán.
+5. Hai notebook source-driven duy nhất theo kiến trúc 3 lớp là `notebooks/GMM_EM_BankChurners.ipynb` (Local) và `notebooks/GMM_EM_BankChurnersColab.ipynb` (Colab); notebook không nhúng bản sao thuật toán.
 
 ## Khi chuyển notebook đính kèm
 

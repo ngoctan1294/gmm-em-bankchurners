@@ -21,21 +21,28 @@ Trong run diagnostic mới nhất, 40/40 candidate và 200/200 fold hợp lệ, 
 pip install -r requirements.txt
 python tools/run_step1_step2.py                 # run B1+B2 vào thư mục diagnostic mới
 python tools/run_step1_step2.py --run-id review1 # đặt tên thư mục run riêng
-pytest -q tests/test_step1_load_split.py tests/test_step1_eda.py tests/test_step1_scale.py tests/test_step1_pipeline_figures.py tests/test_step2_grid.py tests/test_step2_criteria.py tests/test_step2_pick_k.py tests/test_step2_pipeline_figures.py
-python tools/build_notebook.py --build-step-notebooks
+pytest -q
+python tools/build_step_notebooks.py            # tái sinh 2 notebook 3 lớp (Local & Colab)
 python tools/build_docs.py
 ```
 
 Runner không ghi đè run cũ. Reports, CSV, figures, checkpoint, `numbers.json` diagnostic và `run_metadata.json` được lưu trong `outputs/.staging/<run-id>/diagnostic/`.
 
-## Notebook
+## Mở trực tiếp trên Google Colab (nhánh `ep/step-1-and-step-2-cp-141227`)
 
-- `01_Data_Preprocessing.ipynb` và bản `_Colab`: B1.
-- `02_Model_Selection.ipynb` và bản `_Colab`: B2.
-- `GMM_EM_Step1_Step2.ipynb`: chạy kết hợp B1 rồi B2, tạo báo cáo trong run diagnostic mới.
-- `GMM_EM_Colab_Updated.ipynb`: bản Colab kết hợp, gọi pipeline hiện tại và hiển thị fitted GMM từ cache Step 2.
+Dự án giữ **duy nhất 2 notebook** theo kiến trúc **3 lớp độc lập** (Lớp 1: tính toán trong `src/step*/pipeline.py`; Lớp 2: biểu đồ trong `src/shared/style.py` + `src/step*/figures.py`; Lớp 3: nhận xét động, kết luận tổng hợp & báo cáo HTML tự chứa trong `src/shared/conclusions.py`):
 
-Notebook import trực tiếp source trong `src/`; Colab có phần cấu hình project root và Google Drive. Notebook Colab mới đã sinh nhưng chưa chạy trên runtime Colab/Drive thật. Quy tắc chart và cách chuyển notebook xem tại `docs/design/09_CHARTS_AND_NOTEBOOK.md`. `GMM_EM_BankChurners.ipynb` là notebook pipeline tổng trước đó; file này không được thay thế trong lượt cập nhật B1/B2.
+| Notebook | Môi trường | Phạm vi | Mở trên Google Colab |
+| :--- | :--- | :--- | :--- |
+| `notebooks/GMM_EM_BankChurnersColab.ipynb` | Google Colab | Step 1 → Step 2 → Step 3 (tự đồng bộ `scikit-learn==1.10.0`, tự clone nhánh GitHub, `sync_and_reload()` không cần refit) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ngoctan1294/gmm-em-bankchurners/blob/ep/step-1-and-step-2-cp-141227/notebooks/GMM_EM_BankChurnersColab.ipynb) |
+| `notebooks/GMM_EM_BankChurners.ipynb` | Local Python / Jupyter | Step 1 → Step 2 → Step 3 (cùng kiến trúc 3 lớp, chạy trực tiếp trong `.venv`) | — |
+
+Tái sinh 2 notebook từ source:
+```powershell
+python tools/build_step_notebooks.py
+```
+
+Quy tắc chart xem tại `docs/design/09_CHARTS_AND_NOTEBOOK.md`.
 
 ## Cấu trúc chính
 

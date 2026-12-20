@@ -124,7 +124,7 @@ def run(ctx, store):
     ninit_result = _ninit_diagnostics_status(ctx["n_init"], run_mode)
 
     # STEP 11: Tọa độ sample/giới hạn trục được bổ sung chỉ cho hình, không vào model/trace JSON.
-    plot_trace = _plot_trace_context(trace, ctx["Z_train"], order)
+    plot_trace = build_plot_trace_context(trace, ctx["Z_train"], order)
     figure_paths = {
         "em_snapshots": figures.plot_em_snapshots(plot_trace),
         "em_ll_curve": figures.plot_ll_curve(trace),
@@ -161,6 +161,11 @@ def _ninit_diagnostics_status(n_init, run_mode):
         "configured_n_init": int(n_init),
         "run_mode": str(run_mode),
     }
+
+
+def build_plot_trace_context(trace, Z_train, order):
+    """Tạo context hình từ full Train và trace đã xác minh (tái sử dụng ở Lớp 2 mà không refit)."""
+    return _plot_trace_context(trace, Z_train, order)
 
 
 def _plot_trace_context(trace, Z_train, order):

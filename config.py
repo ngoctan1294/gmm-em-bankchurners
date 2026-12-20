@@ -116,3 +116,9 @@ FAST_N_INIT = N_INIT                    # alias tương thích; fast mode cũng 
 
 # ---- Quy ước ----
 DBIC_SIGN = "prev_minus_curr"            # ΔBIC(k) = BIC(k−1) − BIC(k); dương = cải thiện
+
+# ---- EDA / KDE (chỉ hỗ trợ quan sát hình thái ở B1, không chọn K) ----
+KDE_GRID_SIZE = 512                      # số điểm lưới đánh giá mật độ KDE
+KDE_BW_FACTORS = (0.75, 1.0, 1.25)       # hệ số nhân bandwidth Scott
+KDE_PROMINENCE_FRACTIONS = (0.025, 0.05, 0.10)  # ngưỡng prominence theo đỉnh cao nhất
+KDE_GRID_BANDWIDTHS = 3.0                # mở lưới ±3 × bandwidth quanh miền dữ liệu

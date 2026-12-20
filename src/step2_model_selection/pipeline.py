@@ -77,11 +77,26 @@ def run(ctx, store):
     # STEP 5: Notebook có thể bật hình fitted để review; hàm vẽ chỉ dùng cache grid.
     if ctx.get("include_fitted_visualizations", False):
         figure_paths.update({
-            "fitted_k_grid": str(figures.plot_fitted_k_grid(ctx["Z_train"], grid_result)),
+            "fitted_k_grid": str(figures.plot_fitted_k_grid(
+                ctx["Z_train"], grid_result, highlight_k=config.K_CHOSEN,
+            )),
             "fitted_covariance": str(figures.plot_fitted_covariance_comparison(
-                ctx["Z_train"], grid_result, config.K_CHOSEN,
+                ctx["Z_train"], grid_result, config.K_CHOSEN, highlight_cov=config.COV_CHOSEN,
             )),
         })
+        if ctx.get("scaler") is not None and ctx.get("X_train") is not None:
+            figure_paths.update({
+                "fitted_k_grid_original": str(figures.plot_fitted_k_grid(
+                    ctx["Z_train"], grid_result,
+                    X_train=ctx["X_train"], scaler=ctx["scaler"],
+                    space="original", highlight_k=config.K_CHOSEN,
+                )),
+                "fitted_covariance_original": str(figures.plot_fitted_covariance_comparison(
+                    ctx["Z_train"], grid_result, config.K_CHOSEN,
+                    X_train=ctx["X_train"], scaler=ctx["scaler"],
+                    space="original", highlight_cov=config.COV_CHOSEN,
+                )),
+            })
 
     # STEP 6: Đăng ký số theo K cho slide; metric chưa xác định lưu NA có lý do.
     metrics = (("bic", 1, (17, 24)), ("aic", 1, ("B4",)), ("icl_map", 1, (17,)),
