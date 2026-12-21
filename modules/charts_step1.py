@@ -213,16 +213,17 @@ def plot_kde_peaks_after_zscore(Z_train, save_path_z):
 
 
 def plot_preprocessing_contrast(X_train, trial_labels, save_path):
-    """Hình 1.6 — Minh họa ảnh hưởng chuẩn hóa lên K-Means và GMM (K=2..5)."""
+    """Hình 3.5 — Minh họa ảnh hưởng thang đo tại K đã chọn trên Train."""
     setup_chart_style()
     col_specs = [
         ("KMeans_raw", "K-Means · Fit Raw"),
         ("KMeans_std", "K-Means · Fit Standard"),
-        ("GMM_raw", "GMM (full) · Fit Raw"),
-        ("GMM_std", "GMM (full) · Fit Standard"),
+        ("GMM_raw", "GMM · Fit Raw"),
+        ("GMM_std", "GMM · Fit Standard"),
     ]
     k_list = sorted(trial_labels.keys())
-    fig, axes = plt.subplots(len(k_list), 4, figsize=(17.5, 13.5), sharex=True, sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(len(k_list), 4, figsize=(17.5, 4.2 * len(k_list)), sharex=True, sharey=True, constrained_layout=True)
+    axes = np.asarray(axes, dtype=object).reshape(len(k_list), 4)
 
     for r_idx, k in enumerate(k_list):
         colors_k = component_palette(k)
@@ -247,12 +248,12 @@ def plot_preprocessing_contrast(X_train, trial_labels, save_path):
                 ax.set_xlabel(FEATURE_LABELS["Total_Trans_Ct"])
 
     fig.suptitle(
-        f"Hình 1.6 — Minh họa ảnh hưởng chuẩn hóa lên K-Means và GMM · Train, N={len(X_train):,} (hiển thị đơn vị gốc)",
+        f"Hình 3.5 — Ảnh hưởng thang đo lên K-Means và GMM tại K đã chọn · Train, N={len(X_train):,} (hiển thị đơn vị gốc)",
         fontsize=13.5, fontweight="bold",
     )
     fig.text(
         0.5, -0.01,
-        "Hình minh họa tác động thang đo trên các K thử nghiệm (K=2..5); không phải bước chọn K hay cấu trúc covariance cuối cùng.",
+        "Cả bốn cấu hình chỉ fit trên Train và dùng cùng K; đối chứng minh họa tác động của thang đo, không tham gia chọn K hoặc covariance.",
         ha="center", fontsize=9, color=INK_2,
     )
     fig.savefig(save_path, bbox_inches="tight")

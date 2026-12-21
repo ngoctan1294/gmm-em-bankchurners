@@ -1,4 +1,4 @@
-"""Các hàm vẽ biểu đồ cho Chương 3 (Step 3: Winning-Restart Trace & Final Train Clusters).
+"""Các hàm vẽ biểu đồ cho Chương 4 (Step 4: Winning-Restart Trace & model cuối).
 
 Chỉ tiêu thụ `b3_trace` và `b3_model` đã xác minh, KHÔNG fit mô hình bên trong.
 """
@@ -38,7 +38,7 @@ def _trace_axis_bounds(Z_train, snapshots, covariance_type, n_std=2.0):
 
 
 def plot_winning_restart_trajectory(Z_train, b3_model, b3_order, b3_trace, out_dir, n_std=2.0):
-    """Vẽ 3 biểu đồ mục 3.4: Snapshots (3.4A), Đường đi tâm (3.4B) và Đường cong LL (3.4C)."""
+    """Vẽ 3 biểu đồ mục 4.5: Snapshots (4.5A), Đường đi tâm (4.5B) và Đường cong LL (4.5C)."""
     setup_chart_style()
     out_dir = Path(out_dir)
     snaps = b3_trace["snapshots"]
@@ -53,7 +53,7 @@ def plot_winning_restart_trajectory(Z_train, b3_model, b3_order, b3_trace, out_d
     max_it = max(by_it)
     milestones = list(dict.fromkeys([0, *(v for v in (1, 2, 3, 5, 10) if v in by_it), max_it]))
 
-    # --- Hình 3.4A: Panel Snapshots ---
+    # --- Hình 4.5A: Panel Snapshots ---
     ncols = 3
     nrows = int(np.ceil(len(milestones) / ncols))
     fig, axes = plt.subplots(nrows, ncols, figsize=(15, 4.8 * nrows), constrained_layout=True)
@@ -95,12 +95,12 @@ def plot_winning_restart_trajectory(Z_train, b3_model, b3_order, b3_trace, out_d
     for ax in axes_flat[len(milestones):]:
         ax.set_visible(False)
 
-    fig.suptitle("Hình 3.4A — Winning restart sklearn · Snapshots cùng trục và cùng 10 mẫu Train", fontweight="bold")
-    fig.savefig(out_dir / "step3_em_snapshots.png", bbox_inches="tight")
+    fig.suptitle("Hình 4.5A — Winning restart sklearn · Snapshots cùng trục và cùng 10 mẫu Train", fontweight="bold")
+    fig.savefig(out_dir / "step4_em_snapshots.png", bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
-    # --- Hình 3.4B: Đường đi tâm theo iteration ---
+    # --- Hình 4.5B: Đường đi tâm theo iteration ---
     fig, ax = plt.subplots(figsize=(8, 6.8), constrained_layout=True)
     for rk, comp in enumerate(b3_order):
         pts = np.asarray([s["means"][comp] for s in snaps], dtype=np.float64)
@@ -115,16 +115,16 @@ def plot_winning_restart_trajectory(Z_train, b3_model, b3_order, b3_trace, out_d
     ax.set_ylim(*ylim)
     ax.set_aspect("equal", adjustable="box")
     ax.set(
-        title="Hình 3.4B — Đường đi tâm theo iteration (Winning restart sklearn)",
+        title="Hình 4.5B — Đường đi tâm theo iteration (Winning restart sklearn)",
         xlabel=f"{FEATURES[0]} (Z-score)",
         ylabel=f"{FEATURES[1]} (Z-score)",
     )
     ax.legend()
-    fig.savefig(out_dir / "step3_em_mean_trajectory.png", bbox_inches="tight")
+    fig.savefig(out_dir / "step4_em_mean_trajectory.png", bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
-    # --- Hình 3.4C: Đường cong Actual mean LL vs sklearn lower_bound ---
+    # --- Hình 4.5C: Đường cong Actual mean LL vs sklearn lower_bound ---
     iters = np.asarray([s["iteration"] for s in snaps], dtype=np.int64)
     mean_lls = np.asarray([s["mean_ll"] for s in snaps], dtype=np.float64)
     lb_iters = [int(s["iteration"]) for s in snaps if s["sklearn_lower_bound"] is not None]
@@ -140,18 +140,18 @@ def plot_winning_restart_trajectory(Z_train, b3_model, b3_order, b3_trace, out_d
     if b3_trace["converged"]:
         ax.axvline(b3_trace["n_iter"], color=INK_2, linestyle=":", lw=1.5, label=f"Hội tụ sau {b3_trace['n_iter']} M-step")
     ax.set(
-        title="Hình 3.4C — Log-likelihood theo iteration (Winning restart sklearn)",
+        title="Hình 4.5C — Log-likelihood theo iteration (Winning restart sklearn)",
         xlabel="Iteration (Init = 0; mỗi bước là một M-step)",
         ylabel="Log-likelihood trung bình",
     )
     ax.legend()
-    fig.savefig(out_dir / "step3_em_ll_curve.png", bbox_inches="tight")
+    fig.savefig(out_dir / "step4_em_ll_curve.png", bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
 
 def plot_final_clusters(Z_train, b3_model, b3_order, b3_train_labels, save_path, n_std=2.0):
-    """Hình 3.6 — Biểu đồ phân cụm cuối trên Train (K=4, full, ellipse 2σ)."""
+    """Hình 4.7 — Biểu đồ phân cụm cuối trên Train, covariance phù hợp với mô hình đã khóa."""
     setup_chart_style()
     colors = component_palette(b3_model.n_components)
     markers = component_markers(b3_model.n_components)
@@ -179,7 +179,7 @@ def plot_final_clusters(Z_train, b3_model, b3_order, b3_train_labels, save_path,
         )
 
     ax.set(
-        title=f"Hình 3.6 — Phân cụm cuối trên Train · K={b3_model.n_components}, covariance={b3_model.covariance_type}, N={len(Z_train):,}",
+        title=f"Hình 4.7 — Phân cụm cuối trên Train · K={b3_model.n_components}, covariance={b3_model.covariance_type}, N={len(Z_train):,}",
         xlabel=f"{FEATURES[0]} (đã chuẩn hóa Z-score)",
         ylabel=f"{FEATURES[1]} (đã chuẩn hóa Z-score)",
     )

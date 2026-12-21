@@ -1,6 +1,6 @@
 # GMM–EM · Phân cụm khách hàng thẻ tín dụng (Google Colab)
 
-Đồ án môn **Toán cho Khoa học máy tính (CS115)**: phân cụm hành vi giao dịch khách hàng thẻ tín dụng (`BankChurners.csv`) theo 2 biến `Total_Trans_Ct` (Số lượt giao dịch) và `Total_Trans_Amt` (Tổng giá trị giao dịch) bằng mô hình **Gaussian Mixture Model (GMM – EM)** từ Bước 1 đến Bước 3.
+Đồ án môn **Toán cho Khoa học máy tính (CS115)**: phân cụm hành vi giao dịch khách hàng thẻ tín dụng (`BankChurners.csv`) theo 2 biến `Total_Trans_Ct` (Số lượt giao dịch) và `Total_Trans_Amt` (Tổng giá trị giao dịch) bằng mô hình **Gaussian Mixture Model (GMM – EM)** qua bốn bước: tiền xử lý, khóa covariance, chọn K và kiểm định mô hình cuối trên Test.
 
 Nhánh `ep/build-google-colab-main` được tổ chức gọn nhẹ, tập trung hoàn toàn cho **Google Colab** (sử dụng phiên bản `scikit-learn` mặc định của Google Colab, không hard-code version).
 
@@ -8,15 +8,15 @@ Nhánh `ep/build-google-colab-main` được tổ chức gọn nhẹ, tập trun
 
 ```text
 gmm-em-bankchurners/
-├── GMM_EM_Main_Colab.ipynb     # Notebook chính (không lưu sẵn output/ảnh cache)
+├── GMM_EM_Main_Colab.ipynb     # Notebook chính (chỉ lưu output bảng tham số tự do; các kết quả cần chạy lại)
 ├── data/
 │   └── BankChurners.csv        # Bộ dữ liệu gốc (10,127 khách hàng)
 ├── modules/
 │   ├── __init__.py
 │   ├── chart_style.py          # Theme, màu, marker và vẽ ellipse 2σ
-│   ├── charts_step1.py         # Biểu đồ Chương 1 (EDA, Scalers, 1.5A/1.5B/1.5D, K-Means vs GMM)
-│   ├── charts_step2.py         # Biểu đồ Chương 2 (BIC/ICL-MAP, ΔBIC, CV, Elbow, Fitted GMM)
-│   ├── charts_step3.py         # Biểu đồ Chương 3 (Winning-Restart Trace & Final Clusters)
+│   ├── charts_step1.py         # Biểu đồ Step 1 và đối chứng thang đo sau khi chọn K
+│   ├── charts_step2.py         # Biểu đồ so sánh covariance, elbow/ΔBIC và fitted GMM với covariance đã khóa
+│   ├── charts_step3.py         # Biểu đồ Step 4 (Winning-Restart Trace & Final Clusters)
 │   ├── tables.py               # Các hàm tạo bảng tổng hợp & bảng hiển thị
 │   └── conclusions.py          # Nhận xét học thuật động + xuất .md / .json / .html
 └── gmm_results/                # Thư mục lưu toàn bộ kết quả khi chạy (không commit lên Git)
@@ -81,5 +81,5 @@ Dự án sử dụng môi trường ảo tại `gmm-em-bankchurners\.venv\Script
 ## Quy ước thực nghiệm chính
 - **Phân chia Train / Test (80/20)**: `random_state = 42`, `shuffle = True`, `stratify = y` theo cột `Attrition_Flag` để giữ tỷ lệ Churn (~16.07%) đồng nhất trên cả Train và Test. Nhãn `Attrition_Flag` **chỉ dùng để phân tầng tập**, tuyệt đối không đưa vào huấn luyện GMM.
 - **Tiền xử lý**: `StandardScaler` fit duy nhất trên `X_train` (trong 5-fold CV fit độc lập theo từng training fold).
-- **Siêu tham số GMM–EM**: `n_init = 20`, `reg_covar = 1e-5`, `tol = 1e-3`, `max_iter = 300`, `init_params = "kmeans"`, `K = 1..10`, 4 cấu trúc covariance (`full`, `tied`, `diag`, `spherical`).
-- **Sản phẩm đầu ra** trong `gmm_results/`: toàn bộ bảng `.csv`, biểu đồ `.png`, kết luận `conclusions_step1_to_step3.md`, `conclusions_summary.json`, báo cáo tự chứa `GMM_EM_Report.html` và gói nén `gmm_results_step1_to_step3_bundle.zip`.
+- **Siêu tham số GMM–EM**: `n_init = 20`, `reg_covar = 1e-5`, `tol = 1e-3`, `max_iter = 300`, `init_params = "kmeans"`, `K = 1..10`, 4 cấu trúc covariance (`full`, `tied`, `diag`, `spherical`); 5-fold CV chạy trên mọi cấu hình (200 lượt fit).
+- **Sản phẩm đầu ra** trong `gmm_results/`: toàn bộ bảng `.csv`, biểu đồ `.png`, kết luận `conclusions_step1_to_step4.md`, `conclusions_summary.json`, báo cáo tự chứa `GMM_EM_Report.html` và gói nén `gmm_results_step1_to_step4_bundle.zip`.

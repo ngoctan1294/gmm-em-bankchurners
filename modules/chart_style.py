@@ -1,4 +1,4 @@
-"""Theme chuẩn và các helper hình học dùng chung cho toàn bộ biểu đồ B1–B3.
+"""Theme chuẩn và các helper hình học dùng chung cho toàn bộ biểu đồ Step 1–4.
 
 Đồng bộ trực tiếp với `src/shared/style.py` và `docs/design/09_CHARTS_AND_NOTEBOOK.md`.
 """

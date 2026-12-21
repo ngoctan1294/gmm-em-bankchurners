@@ -6,3 +6,4 @@ __pycache__/
 gmm_results/*
 !gmm_results/.gitkeep
 *.zip
+GMM_EM_Main_Colab_checkpoint.ipynb

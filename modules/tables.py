@@ -49,7 +49,7 @@ def build_config_table(
             ),
             (
                 "Không gian tìm kiếm",
-                f"K = {min(ks)}..{max(ks)} × {len(covs)} covariance ({len(ks) * len(covs)} mô hình) | {cv_folds}-fold CV chỉ full ({len(ks) * cv_folds} lượt fit)",
+                f"K = {min(ks)}..{max(ks)} × {len(covs)} covariance ({len(ks) * len(covs)} fit Train) | {cv_folds}-fold CV × mọi covariance ({len(ks) * len(covs) * cv_folds} lượt fit)",
             ),
             ("Ngưỡng vùng biên", f"max_k(γ_ik) < {border_threshold:.2f}"),
         ],
@@ -131,13 +131,13 @@ def build_corr_summary_table(corr_pearson, corr_spearman):
 
 
 def build_winners_table(valid_df):
-    """Bảng 2.4 — Tìm ứng viên tốt nhất độc lập cho từng tiêu chí đánh giá."""
+    """Bảng ứng viên tốt nhất độc lập; giữ CV và uncertainty cho diagnostic nội bộ."""
     winners_rows = []
     criterion_specs = [
         ("bic", "BIC (nhỏ nhất)", "min"),
         ("aic", "AIC (nhỏ nhất)", "min"),
         ("icl_map", "ICL-MAP (nhỏ nhất)", "min"),
-        ("cv_mean_ll", "5-Fold CV Mean LL (lớn nhất — chỉ full)", "max"),
+        ("cv_mean_ll", "CV log-density (lớn nhất)", "max"),
         ("mean_uncertainty", "Mean Uncertainty (nhỏ nhất, K ≥ 2)", "min"),
     ]
     for metric, label_vn, direction in criterion_specs:
@@ -158,38 +158,73 @@ def build_winners_table(valid_df):
     return pd.DataFrame(winners_rows)
 
 
-def build_cov_report_table(valid_df, selected_k, covs, n_train, border_threshold):
-    """Bảng 2.6A — So sánh định lượng 4 cấu trúc Covariance tại số cụm K đã chọn."""
-    comp_indexed = valid_df[valid_df["K"] == selected_k].set_index("covariance_type")
-    cov_report_table = pd.DataFrame(
-        {
-            "Tiêu chí đánh giá": [
-                "Số tham số tự do (p)",
-                "BIC",
-                "AIC",
-                "ICL-MAP",
-                "Mean Uncertainty",
-                "P10 Max Gamma",
-                f"Border Ratio (max γ < {border_threshold:.1f})",
-                "Min Cluster Size",
-                "Hội tụ EM (Converged)",
-            ]
-        }
-    )
-    for cov in covs:
-        r = comp_indexed.loc[cov]
-        cov_report_table[cov.capitalize()] = [
-            f"{int(r['p_total'])}",
-            f"{r['bic']:,.2f}",
-            f"{r['aic']:,.2f}",
-            f"{r['icl_map']:,.2f}",
-            f"{r['mean_uncertainty']:.2%}",
-            f"{r['p10']:.2%}",
-            f"{r['border_ratio']:.2%}",
-            f"{int(r['min_cluster_size'])} ({r['min_cluster_size'] / n_train * 100:.2f}%)",
-            "Có" if bool(r["converged"]) else "Không",
-        ]
-    return cov_report_table
+def build_criteria_matrix_table(criteria, covs):
+    """Bảng Step 2 dạng ma trận: hàng K, nhóm cột BIC/AIC/ICL-MAP × covariance."""
+    k_values = sorted(criteria["K"].dropna().astype(int).unique())
+    indexed = criteria.set_index(["K", "covariance_type"])
+    blocks = []
+    for label, metric in (("BIC", "bic"), ("AIC", "aic"), ("ICL-MAP", "icl_map")):
+        block = indexed[metric].unstack("covariance_type").reindex(index=k_values, columns=covs)
+        block.columns = pd.MultiIndex.from_product([[label], block.columns])
+        blocks.append(block)
+    result = pd.concat(blocks, axis=1)
+    result.index.name = "K"
+    result.columns.names = [None, None]
+    return result
+
+
+def build_cv_summary_table(criteria, covs):
+    """Bảng mean CV log-density, sample SD và số fold hợp lệ theo K/covariance."""
+    out = criteria[["K", "covariance_type", "cv_mean_ll", "cv_sd", "valid_folds"]].copy()
+    out["covariance_type"] = pd.Categorical(out["covariance_type"], categories=covs, ordered=True)
+    out = out.sort_values(["K", "covariance_type"]).reset_index(drop=True)
+    return out.rename(columns={
+        "cv_mean_ll": "CV log-density (mean)",
+        "cv_sd": "Sample SD (ddof=1)",
+        "valid_folds": "Valid folds",
+    })
+
+
+def build_covariance_rank_table(rank_summary):
+    """Bảng xếp hạng covariance theo mean rank các tiêu chí tại cùng K."""
+    cols = [
+        "covariance_type", "mean_criterion_rank", "mean_cv_rank",
+        "criterion_wins", "mean_p_total", "complete_cv_k_count", "K_count",
+    ]
+    out = rank_summary[cols].copy()
+    return out.rename(columns={
+        "covariance_type": "covariance_type",
+        "mean_criterion_rank": "Mean rank BIC/AIC/ICL-MAP ↓",
+        "mean_cv_rank": "Mean rank CV log-density ↓",
+        "criterion_wins": "Số tiêu chí thắng tại K cố định",
+        "mean_p_total": "Mean số tham số tự do",
+        "complete_cv_k_count": "Số K có đủ fold CV",
+        "K_count": "Số K có dữ liệu tiêu chí",
+    })
+
+
+def build_k_selection_table(step3_df):
+    """Bảng tổng hợp tiêu chí và điểm rank dùng để chốt K trong Step 3."""
+    cols = [
+        "K", "bic", "aic", "bic_delta", "aic_delta", "icl_map", "cv_mean_ll", "cv_sd",
+        "valid_folds", "silhouette", "min_cluster_pct", "stability_ari_mean", "stability_ari_sd",
+        "elbow_votes", "mean_rank_score",
+    ]
+    return step3_df[cols].rename(columns={
+        "bic": "BIC", "aic": "AIC", "bic_delta": "ΔBIC", "aic_delta": "ΔAIC",
+        "icl_map": "ICL-MAP", "cv_mean_ll": "CV log-density", "cv_sd": "CV sample SD",
+        "valid_folds": "CV valid folds", "silhouette": "Silhouette (Train)",
+        "min_cluster_pct": "Cụm nhỏ nhất (%)", "stability_ari_mean": "Mean pairwise ARI (5 seed)",
+        "stability_ari_sd": "ARI sample SD", "elbow_votes": "Số elbow BIC/AIC",
+        "mean_rank_score": "Mean rank (nhỏ hơn tốt hơn)",
+    }).round(5)
+
+
+def build_test_cluster_table(test_counts, n_test):
+    """Bảng chỉ mô tả số lượng và tỷ lệ gán cụm trên Test sau khi đã khóa mô hình."""
+    out = pd.DataFrame({"Cụm MAP": range(1, len(test_counts) + 1), "Số mẫu Test": test_counts})
+    out["Tỷ lệ Test (%)"] = out["Số mẫu Test"] / int(n_test) * 100.0
+    return out.round(2)
 
 
 def build_cluster_profile_table(final_gmm, selected_covariance, scaler, z_train, n_train):
@@ -222,7 +257,7 @@ def build_cluster_profile_table(final_gmm, selected_covariance, scaler, z_train,
 
 
 def build_b3_component_table(b3_model, b3_order, b3_means_orig, b3_full_covs, b3_min_eigs, b3_map_counts):
-    """Bảng 3.2 — Tham số đầy đủ của từng thành phần Gaussian sau khi refit ở Step 3."""
+    """Bảng 4.2 — Tham số đầy đủ của từng thành phần Gaussian sau khi refit ở Step 4."""
     return pd.DataFrame(
         [
             {
