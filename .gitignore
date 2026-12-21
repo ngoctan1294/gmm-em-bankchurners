@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-outputs/numbers.json
-outputs/tables/*.csv
-outputs/figures/*.png
-!outputs/**/.gitkeep
+.ipynb_checkpoints/
+gmm_results/*
+!gmm_results/.gitkeep
+*.zip
