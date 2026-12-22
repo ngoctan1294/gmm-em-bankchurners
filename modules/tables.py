@@ -222,7 +222,7 @@ def build_k_selection_table(step3_df):
 
 def build_test_cluster_table(test_counts, n_test):
     """Bảng chỉ mô tả số lượng và tỷ lệ gán cụm trên Test sau khi đã khóa mô hình."""
-    out = pd.DataFrame({"Cụm MAP": range(1, len(test_counts) + 1), "Số mẫu Test": test_counts})
+    out = pd.DataFrame({"Cụm MAP": [f"C{i}" for i in range(1, len(test_counts) + 1)], "Số mẫu Test": test_counts})
     out["Tỷ lệ Test (%)"] = out["Số mẫu Test"] / int(n_test) * 100.0
     return out.round(2)
 
