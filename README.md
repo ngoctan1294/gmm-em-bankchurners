@@ -31,7 +31,7 @@ gmm-em-bankchurners/
 
 ### Cách 2: Chạy qua Google Drive
 1. Upload thư mục dự án (gồm `GMM_EM_Main_Colab.ipynb`, `data/`, `modules/`) lên `MyDrive/GMM_EM_Colab/`.
-2. Mở `GMM_EM_Main_Colab.ipynb` bằng Google Colab và chạy **Run all**.
+2. Mở `GMM_EM_Main_Colab.ipynb` bằng Google Colab. Ở Cell `0.1` đặt `MOUNT_DRIVE_IN_COLAB = True` (gắn Drive) và `SYNC_GITHUB_MODULES_IN_COLAB = False` (không để bản GitHub ghi đè `modules/` trên Drive), rồi chạy **Run all**.
 3. Khi chỉnh sửa màu/nhãn biểu đồ trong `modules/charts_step*.py`, bảng trong `modules/tables.py`, hoặc văn phong trong `modules/conclusions.py`, chỉ cần gọi `reload_modules()` rồi chạy lại cell cần xem mà không phải Restart runtime.
 
 ## Cách chạy Local (VS Code / IDE trên Windows)

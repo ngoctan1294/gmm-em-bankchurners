@@ -607,7 +607,7 @@ def build_html_report(
         "<h2>Step 1 · Dữ liệu và tiền xử lý</h2>",
         config_table.to_html(index=False), eda.round(4).to_html(),
         "<h2>Step 2 · Chọn covariance trước</h2>",
-        covariance_table.round(4).to_html(index=False), covariance_rank_table.round(4).to_html(index=False),
+        covariance_table.round(4).to_html(), covariance_rank_table.round(4).to_html(index=False),
         winners[["Tiêu chí", "K", "covariance_type", "value"]].round(4).to_html(index=False),
         step2_chart_html,
         cv_summary_table.round(4).to_html(index=False),
